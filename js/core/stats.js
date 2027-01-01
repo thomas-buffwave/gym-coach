@@ -1,4 +1,5 @@
 import { EX, MUSCLES } from './exercises.js';
+import { LONG } from './timer.js';
 import { dayKey } from './engine.js';
 import { DAY } from './progress.js';
 
@@ -27,6 +28,11 @@ export function weekly(sessions, now, count = 8) {
 export function e1rm(i) {
   const ex = EX[i.ex]; if (['body', 'band'].includes(ex.load) || ex.unit === 'sec' || !i.sets.length) return 0;
   return Math.round(Math.max(...i.sets.map(s => s.kg * (1 + (s.reps + s.rir) / 30))) * 10) / 10;
+}
+// Nghỉ trung bình giữa các set trong một bài, thật so với đề ra. Bỏ lúc chuyển bài, set quên bấm và quãng gián đoạn
+export function restAvg(s) {
+  const l = s.items.flatMap(i => i.sets).filter(x => x.rest && !x.move && x.rest <= LONG), m = f => Math.round(l.reduce((t, x) => t + x[f], 0) / l.length);
+  return l.length ? { real: m('rest'), plan: m('want') } : null;
 }
 // Set theo nhóm cơ: nhóm chính tính 1, nhóm phụ tính nửa
 export function muscleSets(sessions) {

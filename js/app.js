@@ -16,7 +16,7 @@ import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn,
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 
-export const APP_VERSION = '2.2.2';
+export const APP_VERSION = '2.3.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -74,7 +74,7 @@ function tick() {
   n.textContent = r.done ? '+' + clock(r.over) : clock(r.left);
   [...$('#rest-s').children].forEach((i, k) => i.classList.toggle('on', k < on));
   if (sess.classList.contains('resting') === r.done) { // hết giờ: màu cam rời đồng hồ, sang phím ghi set
-    sess.classList.toggle('resting', !r.done); sess.classList.toggle('over', r.done); $('#rest-t').innerHTML = r.done ? '<i class="live"></i>Hết giờ nghỉ, vào set' : 'Đang nghỉ';
+    sess.classList.toggle('resting', !r.done); sess.classList.toggle('over', r.done); $('#rest-t').innerHTML = r.done ? '<i class="live"></i>Hết giờ nghỉ, vào set' : st.active.planned?.move ? 'Nghỉ chuyển bài' : 'Đang nghỉ';
   }
   if (r.done && beeped !== t.endAt) { beeped = t.endAt; if (r.over < 2) beep(); }
 }
@@ -247,7 +247,9 @@ const ACT = {
   'del-set': () => { commit(E.removeSet(st, st.active.cur, ui.edit)); refreshDraft(); render(); },
   extra: () => { ui.extra = true; render(); },
   'more-rest': () => { commit(E.setActive(st, { timer: extendTimer(st.active.timer, 30, now()) })); render(); },
-  'end-rest': () => { commit(E.setActive(st, { timer: null })); render(); },
+  'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
+    const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
+    commit(E.setActive(st, { timer: null, readyAt: now(), cur: k })); if (k !== i) refreshDraft(); render(); },
   swap: () => openSheet(swapSheet(st)),
   'do-swap': v => { const forever = $('#forever').getAttribute('aria-checked') === 'true'; closeSheet(); commit(E.swapItem(st, st.active.cur, v, now(), forever)); refreshDraft(); render(); },
   note: () => openSheet(html`<h2>Ghi chú</h2><textarea class="in" id="note" placeholder="Ví dụ: ghế nấc 4, tay phải yếu hơn">${st.active.items[st.active.cur].note}</textarea><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-note">Lưu</button></div>`),

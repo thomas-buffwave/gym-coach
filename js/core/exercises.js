@@ -75,7 +75,7 @@ export const MUSCLES = {
 };
 
 // Bài xếp theo thứ tự ưu tiên; bài đầu tiên hợp dụng cụ và không đụng vùng đau sẽ được chọn.
-const R = (label, main, lo, hi, rest, pool, own = {}) => ({ label, main, lo, hi, rest, pool, ...own });
+const R = (label, main, lo, hi, rest, pool, own = {}) => ({ label, main, lo, hi, rest, pool, move: rest >= 120 ? 180 : 120, ...(rest >= 120 ? { rests3: [120, 150] } : {}), ...own }); // rests3: nghỉ sau set 1 và 2 khi tập từ ba set
 export const SLOTS = {
   squat: { label: 'Ngồi xổm', main: true, pool: ['goblet', 'legpress', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
   press_leg: { label: 'Đẩy chân', main: true, pool: ['legpress', 'goblet', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
@@ -111,8 +111,8 @@ export const SLOTS = {
   k1_one: R('Chèo một tay', true, 10, 12, 90, ['dbrow', 'csrow', 'cablerow', 'bandrow']),
   k1_face: R('Vai sau', false, 12, 15, 60, ['facepull', 'revfly', 'pullapart']),
   k1_curl: R('Tay trước', false, 10, 15, 60, ['curl', 'hammer', 'bandcurl']),
-  l_press: R('Đẩy chân', true, 10, 12, 120, ['legpress', 'goblet', 'boxsquat', 'bwsquat']),
-  l_rdl: R('Gập hông', true, 10, 12, 120, ['rdl', 'hipthrust', 'dbbridge', 'bridge']),
+  l_press: R('Đẩy chân', true, 10, 12, 120, ['legpress', 'goblet', 'boxsquat', 'bwsquat'], { rests3: [150, 180] }),
+  l_rdl: R('Gập hông', true, 10, 12, 120, ['rdl', 'hipthrust', 'dbbridge', 'bridge'], { rests3: [150, 180] }),
   l_ext: R('Đùi trước', true, 12, 15, 90, ['legext', 'goblet', 'bwsquat', 'boxsquat']),
   l_curl: R('Đùi sau', false, 10, 15, 90, ['legcurl', 'dbbridge', 'bridge']),
   l_calf: R('Bắp chân', false, 12, 15, 60, ['calf', 'bwcalf']),

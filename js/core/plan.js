@@ -1,4 +1,5 @@
 import { EX, SLOTS } from './exercises.js';
+import { restAfter } from './timer.js';
 
 export const PLACES = {
   gym: { label: 'Phòng gym', gear: ['db', 'bench', 'barbell', 'machine', 'band'] },
@@ -112,11 +113,12 @@ export function prescribe(slot, phase, guard) {
   if (!guard && phase.kind === 'firm' && main) sets = 4;
   const rest = own || (main ? (['build', 'firm'].includes(phase.kind) ? 120 : 90) : (phase.kind === 'intro' ? 90 : 75));
   const o = SLOTS[slot];
-  return { sets: o.sets || sets, rir: o.rir || phase.rir, rest };
+  const n = o.sets || sets;
+  return { sets: n, rir: o.rir || phase.rir, rest, ...(o.rests3 && n >= 3 ? { rests: o.rests3 } : {}), ...(o.move ? { move: o.move } : {}) };
 }
 
 export function sessionMinutes(items) {
-  const work = items.reduce((s, i) => s + i.target.sets * ((i.side ? 70 : 40) + i.target.rest), 0);
+  const work = items.reduce((s, i, n) => s + Array.from({ length: i.target.sets }, (_, k) => (i.side ? 70 : 40) + (k ? restAfter(i.target, k - 1) : n ? i.target.move || i.target.rest : 0)).reduce((a, b) => a + b, 0), 0);
   return Math.round((work / 60 + 8) / 5) * 5;
 }
 

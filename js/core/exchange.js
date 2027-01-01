@@ -25,8 +25,8 @@ export function sessionPayload(st, s, share) {
     vol: Math.round(sessionVolume(s)), omitted: !!hidden, ...(share.pain && s.halted ? { halted: true } : {}), ...(share.pain && s.note ? { memo: s.note } : {}),
     items: s.items.map(i => {
       const ex = EX[i.ex], t = i.target;
-      return { slot: i.slot, ex: i.ex, name: ex.name, unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, code: code(t.code, share) },
-        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
+      return { slot: i.slot, ex: i.ex, name: ex.name, unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), code: code(t.code, share) },
+        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
     }),
   };
 }
@@ -90,8 +90,8 @@ export function parseNext(raw) {
     const p = Object.hasOwn(o.plans, d) ? o.plans[d] : null;
     if (!p || !Array.isArray(p.items) || !p.items.length || p.items.length > 8) fail('hong', 'Buổi gửi về thiếu dữ liệu.');
     plans[d] = { note: str(p.note, 600), items: p.items.map(i => {
-      if (!i || typeof i !== 'object' || !known(i.ex) || typeof i.slot !== 'string' || !num(i.sets, 1, 10) || !num(i.reps, 1, 600) || !num(i.rir, 0, 5) || !num(i.kg, 0, 500) || !num(i.rest, 0, 900)) fail('hong', 'Có bài trong buổi gửi về mà app không hiểu.');
-      return { slot: i.slot, ex: i.ex, sets: i.sets, reps: i.reps, rir: i.rir, kg: i.kg, rest: i.rest, why: str(i.why, 200) };
+      if (!i || typeof i !== 'object' || !known(i.ex) || typeof i.slot !== 'string' || !num(i.sets, 1, 10) || !num(i.reps, 1, 600) || !num(i.rir, 0, 5) || !num(i.kg, 0, 500) || !num(i.rest, 0, 900) || (i.rests !== undefined && (!Array.isArray(i.rests) || i.rests.length > 9 || !i.rests.every(r => num(r, 0, 900)))) || (i.move !== undefined && !num(i.move, 0, 900))) fail('hong', 'Có bài trong buổi gửi về mà app không hiểu.');
+      return { slot: i.slot, ex: i.ex, sets: i.sets, reps: i.reps, rir: i.rir, kg: i.kg, rest: i.rest, ...(i.rests?.length ? { rests: [...i.rests] } : {}), ...(i.move !== undefined ? { move: i.move } : {}), why: str(i.why, 200) };
     }) };
   }
   return { id: o.id, after: o.after, at: str(o.at, 30), plans };
@@ -112,7 +112,7 @@ function adapt(st, rules, items, rest, now) {
     const s = rules.slots.find(x => x.slot === i.slot);
     if (c?.short && !s && SLOTS[i.slot] && !SLOTS[i.slot].main) { told.push('bỏ bài phụ vì hôm nay ít giờ'); continue; }
     if (EX[i.ex].avoid.some(a => pains.includes(a))) { // đau đúng chỗ bài này đè lên: lấy bài giáo án trong máy đã tránh chỗ đau
-      if (s && !items.some(x => x !== i && x.ex === s.ex) && !out.some(x => x.ex === s.ex)) { const t = s.target; out.push({ slot: i.slot, ex: s.ex, sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, why: 'Đổi vì hôm nay sếp báo đau' }); }
+      if (s && !items.some(x => x !== i && x.ex === s.ex) && !out.some(x => x.ex === s.ex)) { const t = s.target; out.push({ slot: i.slot, ex: s.ex, sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), why: 'Đổi vì hôm nay sếp báo đau' }); }
       told.push('đổi bài tránh chỗ đau'); continue;
     }
     const l = s?.can.find(x => x.ex === i.ex);

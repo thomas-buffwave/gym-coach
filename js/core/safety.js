@@ -62,6 +62,7 @@ export function checkNext(rules, next) {
     if (!int(i.rir) || i.rir < c.rir || i.rir > 5) no(`chừa ${i.rir} rep, phải chừa ít nhất ${c.rir}.`);
     if (!int(i.reps) || i.reps < 5 || i.reps > c.reps) no(`${i.reps} ${c.unit === 'sec' ? 'giây' : 'rep'}, phải từ 5 đến ${c.reps}.`);
     if (!int(i.rest) || i.rest < 60 || i.rest > 300) no(`nghỉ ${i.rest} giây, phải từ 60 đến 300.`);
+    for (const r of [...(i.rests || []), ...(i.move === undefined ? [] : [i.move])]) if (!int(r) || r < 60 || r > 300) no(`nghỉ ${r} giây, phải từ 60 đến 300.`);
     if (!c.step) { if (i.kg !== 0) no('bài này không dùng tạ.'); continue; }
     if (!c.kg) { if (i.kg !== 0) no('chưa có số lần nào nên để trống tạ cho sếp tự dò.'); continue; }
     if (!(i.kg > 0) || i.kg > c.kg) no(`${fmt(i.kg)} kg, tối đa ${fmt(c.kg)} kg.`);

@@ -5,7 +5,7 @@ import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY } from './p
 import { rulesFor, checkNext, latestSession, restDays } from './safety.js';
 import { where } from './round.js';
 import { SLOTS } from './exercises.js';
-import { startTimer } from './timer.js';
+import { startTimer, restAfter, realRest } from './timer.js';
 import { COACH } from './name.js';
 
 export const VERSION = 2; // 1: bản 1.0.0. 2: thêm checkin, prep, checks, gone
@@ -104,8 +104,14 @@ export function pencil(st, i) {
 
 export function logSet(st, i, set, now, at = null) {
   const clean = { kg: Math.max(0, +set.kg || 0), reps: Math.max(0, Math.round(+set.reps || 0)), rir: Math.min(5, Math.max(0, set.rir)), at: now };
-  let next = editItem(st, i, it => ({ ...it, skipped: false, sets: at === null ? [...it.sets, clean] : it.sets.map((s, k) => k === at ? { ...clean, at: s.at } : s) }));
-  if (at === null) next = { ...next, active: { ...next.active, timer: startTimer(now, st.active.items[i].target.rest) } };
+  const a = st.active, log = a.items.flatMap(x => x.sets.map(s => s.at)), before = log.length ? Math.max(...log) : 0;
+  if (at === null && before && a.planned) Object.assign(clean, { rest: realRest(before, a.readyAt || 0), want: a.planned.sec, move: a.planned.move });
+  let next = editItem(st, i, it => ({ ...it, skipped: false, sets: at === null ? [...it.sets, clean] : it.sets.map((s, k) => k === at ? { ...s, ...clean, at: s.at } : s) }));
+  if (at === null) {
+    const l = next.active.items, done = itemDone(l[i]), to = done ? l.find((x, k) => k > i && !itemDone(x)) || l.find(x => !itemDone(x)) : l[i];
+    const planned = to ? { sec: done ? to.target.move || to.target.rest : restAfter(l[i].target, l[i].sets.length - 1), move: done } : null; // hết bài thì nghỉ theo bài sắp tập
+    next = { ...next, active: { ...next.active, planned, readyAt: 0, timer: planned ? startTimer(now, planned.sec) : null } };
+  }
   return next;
 }
 export const removeSet = (st, i, k) => editItem(st, i, it => ({ ...it, sets: it.sets.filter((_, n) => n !== k) }));
@@ -147,7 +153,7 @@ export function finishSession(st, now) {
   const a = st.active;
   const { ratio } = sessionProgress(a);
   const counted = ratio >= 0.5;
-  const { timer, cur, ...rest } = a;
+  const { timer, cur, readyAt, planned, ...rest } = a;
   const lastSet = Math.max(a.startedAt, ...a.items.flatMap(i => i.sets.map(s => s.at)));
   const session = { ...rest, endedAt: now - lastSet > 3 * 3600e3 ? lastSet : now, counted }; // quên bấm kết thúc thì lấy giờ set cuối
   const sessions = a.items.some(i => i.sets.length) ? [...st.sessions, session] : st.sessions;
@@ -173,7 +179,7 @@ export function outlook(st, session, now) {
 export function halt(st, signs, now) {
   let next = st;
   if (st.active) {
-    const { timer, cur, ...rest } = st.active;
+    const { timer, cur, readyAt, planned, ...rest } = st.active;
     const s = { ...rest, endedAt: now, counted: false, halted: true };
     next = { ...st, active: null, sessions: s.items.some(i => i.sets.length) ? [...st.sessions, s] : st.sessions };
   }

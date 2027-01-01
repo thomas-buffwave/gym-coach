@@ -1,5 +1,6 @@
 // Màn trao đổi với Buu: hỏi thăm, buổi hôm nay, nối Sheet.
 import { html } from './dom.js';
+import { restList } from '../core/timer.js';
 import { EX } from '../core/exercises.js';
 import { noKg, kgOr } from './session.js';
 
@@ -34,7 +35,7 @@ export const restText = n => n === null ? 'Buổi đầu tiên' : n === 0 ? 'Đ�
 // Buổi hôm nay: bên trái là giáo án trong máy, bên phải là số Buu xếp
 export function offerView(t, name, ui) {
   const n = t.rows.filter(r => !r.same).length, buu = t.src === 'buu';
-  const row = r => { const x = r.to || r.from, ex = EX[x.ex]; return html`<li class="cmp"><b>${ex.name}</b>${r.to && r.to.ex !== r.from.ex ? html`<div class="soft small">thay cho ${EX[r.from.ex].name}</div>` : ''}<div class="to">${!r.to ? html`<span class="old">${num(r.from)}</span>${ARROW}<b>hôm nay bỏ</b>` : r.same ? html`${num(r.to)}${buu ? html`<span class="soft small">giữ nguyên</span>` : ''}` : html`<span class="old">${num(r.from)}</span>${ARROW}${num(r.to)}`}</div>${r.to ? html`<div class="soft small">chừa ${r.to.rir} ${ex.unit === 'sec' ? 'nhịp' : 'rep'}, nghỉ ${r.to.rest} giây</div>` : ''}${r.why ? html`<p class="small" style="margin-top:4px">${r.why}</p>` : ''}</li>`; };
+  const row = r => { const x = r.to || r.from, ex = EX[x.ex]; return html`<li class="cmp"><b>${ex.name}</b>${r.to && r.to.ex !== r.from.ex ? html`<div class="soft small">thay cho ${EX[r.from.ex].name}</div>` : ''}<div class="to">${!r.to ? html`<span class="old">${num(r.from)}</span>${ARROW}<b>hôm nay bỏ</b>` : r.same ? html`${num(r.to)}${buu ? html`<span class="soft small">giữ nguyên</span>` : ''}` : html`<span class="old">${num(r.from)}</span>${ARROW}${num(r.to)}`}</div>${r.to ? html`<div class="soft small">chừa ${r.to.rir} ${ex.unit === 'sec' ? 'nhịp' : 'rep'}, ${restList(r.to) ? `nghỉ ${restList(r.to)} giây` : ''}${r.to.move ? `${restList(r.to) ? ', ' : ''}trước khi vào bài nghỉ ${r.to.move} giây` : ''}</div>` : ''}${r.why ? html`<p class="small" style="margin-top:4px">${r.why}</p>` : ''}</li>`; };
   return html`<main class="page cta3"><div class="head"><h1>${name}</h1><button class="link" data-act="tab" data-v="today">Quay lại</button></div>
     <section class="lcd"><div class="row soft"><span>${restText(t.rest)}</span><span>${buu ? '{HLV} xếp' : 'Bản tạm, app tự xếp'}</span></div><p class="gap" style="font-size:18px">${buu ? t.note : t.line}</p>${buu && t.line ? html`<p class="soft gap">${t.line}</p>` : ''}</section>
     ${t.reasons.length ? html`<div class="warn gap"><b>App không nhận buổi {HLV} xếp</b><ul>${t.reasons.slice(0, 5).map(x => html`<li>${x}</li>`)}</ul></div>` : ''}

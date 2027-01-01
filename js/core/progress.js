@@ -52,15 +52,15 @@ export function repCap(ex, kg, step) {
 export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false }) {
   const base = prescribe(slot, phase, guard);
   const step = stepFor(ex, steps), { lo, hi } = SLOTS[slot], r0 = lo || ex.reps; // có lo thì chỗ này tập theo khoảng rep lo–hi
-  const range = hi ? { hi } : {};
+  const range = hi ? { hi } : {}; const pace = { ...(base.rests ? { rests: base.rests } : {}), ...(base.move ? { move: base.move } : {}) };
   const light = phase.kind === 'easy' || ease;
   const sets = light ? Math.min(2, base.sets) : base.sets;
   const rir = light ? Math.max(4, base.rir) : base.rir;
   const all = exposures(sessions, ex.id);
   const cap = capKg(ex, profile, step);
   const done = (kg, reps, code, extra = {}) => kg > cap
-    ? { kg: cap, reps: r0, sets, rir, rest: base.rest, ...range, ...extra, code: 'limit' }
-    : { kg, reps, sets, rir, rest: base.rest, ...range, code, ...extra };
+    ? { kg: cap, reps: r0, sets, rir, rest: base.rest, ...pace, ...range, ...extra, code: 'limit' }
+    : { kg, reps, sets, rir, rest: base.rest, ...pace, ...range, code, ...extra };
 
   if (!all.length) return done(lo ? 0 : startKg(ex, profile, steps), r0, 'first', { rir: Math.max(rir, 3) }); // bài mới thì luôn chừa ít nhất 3 rep
 
