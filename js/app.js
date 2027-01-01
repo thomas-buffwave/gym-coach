@@ -16,7 +16,7 @@ import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn,
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 
-export const APP_VERSION = '2.3.1';
+export const APP_VERSION = '2.4.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -205,7 +205,12 @@ const ACT = {
   'ask-coach': () => openSheet(html`<h2>Huấn luyện viên</h2><label class="f">Tên hiện trong app<input class="in" id="co-name" maxlength="24" autocomplete="off" value="${coach().name}"></label><label class="f">Tên bot trên Telegram<input class="in" id="co-bot" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="@${coach().bot}"></label><div class="stack"><button class="key hot" data-act="save-coach">Lưu</button><button class="link mid" data-act="close">Thôi</button></div>`),
   'save-coach': () => { const name = cleanName($('#co-name').value) || COACH.name, bot = cleanBot($('#co-bot').value); if (!botOk(bot)) return toast('Tên bot chỉ có chữ, số và gạch dưới.'); closeSheet(); commit({ ...st, settings: { ...st.settings, coach: { name, bot } } }); render(); },
   // nối Sheet
-  link: () => openSheet(B.linkSheet()),
+  link: () => { openSheet(B.linkSheet()); fetch('./sheet.gs').then(r => r.ok ? r.text() : '').then(t => { ui.script = t; }).catch(() => {}); }, // tải sẵn: iPhone chỉ cho chép ngay trong lúc bấm
+  'copy-script': async () => {
+    const b = $('[data-act=copy-script]'); let ok = false;
+    if (ui.script) { try { await navigator.clipboard.writeText(ui.script); ok = true; } catch { /* báo ở dưới */ } }
+    if (b) b.textContent = ok ? 'Đã chép, sang Safari dán vào' : 'Chưa chép được, bấm lại';
+  },
   'save-link': async (_, el) => {
     const url = $('#lk-url').value, key = $('#lk-key').value; let l;
     try { l = parseLink(url, key); } catch (e) { return openSheet(B.linkSheet(e.message, { url: url.split('#')[0] })); }
