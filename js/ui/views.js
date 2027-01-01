@@ -46,7 +46,7 @@ export function holdView(st) {
 const sync = ui => html`<p class="sync" id="sync" role="status">${ui.syncText}</p>`;
 export function todayView(st, now, ui) {
   const bk = backupLine(st, now), linked = !!ui.link?.ready;
-  const head = html`<div class="head"><h1>${dow(now)}</h1><span class="n">${dm(now)}</span></div>`;
+  const head = html`<div class="head"><h1>${dow(now)}</h1><span class="n">${dm(now)}</span></div>${ui.update ? html`<button class="key hot" style="margin:0 0 14px" data-act="reload">Có bản app mới, bấm để cập nhật</button>` : ''}`;
   const tail = html`${daily(st, now)}${sync(ui)}${bk.due ? html`<p class="small gap"><span class="soft">${bk.text}.</span> <button class="link" data-act="export">Sao lưu ngay</button></p>` : ''}`;
   if (st.plan.blocked) return html`<main class="page">${head}<section class="lcd"><div class="big">Chưa tập tạ</div><p class="gap">${st.plan.why[0]}</p></section><button class="key" style="margin-top:14px" data-act="edit-profile">Bác sĩ cho tập rồi</button>${tail}</main>`;
   const p = preview(st, now), round = isRound(st), stop = round ? nextRules(st, now).stop : null, isDay = round ? !stop && !p.wait : !st.profile.dows.length || st.profile.dows.includes(new Date(now).getDay()), last = st.sessions[st.sessions.length - 1];
@@ -160,5 +160,5 @@ export function bookView(st, now, ui) {
     <h2>Hiển thị</h2><div class="keys">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, t]) => html`<button class="key" data-act="theme" data-v="${v}" aria-pressed="${st.settings.theme === v}">${t}</button>`)}</div>
     <div class="mod" style="margin-top:14px"><button class="sw" role="switch" data-act="sound" aria-checked="${st.settings.sound}"><i></i><span>Kêu khi hết giờ nghỉ<small>Chỉ kêu khi app đang mở. Khoá máy thì iPhone không cho kêu, mở lại giờ vẫn đúng.</small></span></button></div>
     <h2>Hồ sơ</h2><div class="stack"><button class="key" data-act="ask-coach">Huấn luyện viên: {HLV}</button><button class="key" data-act="edit-profile">Sửa câu trả lời</button><button class="link mid red" data-act="signs">Báo dấu hiệu lạ</button><button class="link mid red" data-act="ask-wipe">Xoá toàn bộ sổ trong máy này</button></div>
-    <p class="soft small" style="margin-top:24px">App chỉ là sổ tập, không phải bác sĩ. Bản ${ui.version}.</p></main>`;
+    <p class="soft small" style="margin-top:24px">App chỉ là sổ tập, không phải bác sĩ. Bản ${ui.version}.</p><button class="link mid" data-act="check-update">Kiểm tra bản mới</button></main>`;
 }

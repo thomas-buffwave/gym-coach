@@ -16,7 +16,7 @@ import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn,
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -294,7 +294,8 @@ const ACT = {
   sound: () => { commit({ ...st, settings: { ...st.settings, sound: !st.settings.sound } }); unlockAudio(); render(); },
   'ask-wipe': () => openSheet(html`<h2>Xoá toàn bộ sổ?</h2><p>Mất hết ${st.sessions.length} buổi tập, cân nặng và câu trả lời trong máy này. ${V.backupLine(st, now()).text}.</p><div class="stack"><button class="key hot" data-act="export">Sao lưu trước đã</button><button class="key stop" data-act="wipe">Xoá hết</button><button class="link mid" data-act="close">Thôi</button></div>`),
   wipe: async () => { closeSheet(); await store.wipe(); loaded.broken = null; st = E.freshState(now()); Object.assign(ui, { link: null, prepText: '', ob: null, tab: 'today', view: null, done: null, hasOld: false }); render(); },
-  reload: () => { waiting?.postMessage('skip'); },
+  reload: () => { if (waiting) swap(); else location.reload(); },
+  'check-update': async (_, el) => { el.disabled = true; el.textContent = 'Đang kiểm tra'; try { await reg0.update(); } catch { toast('Chưa kiểm tra được. Sếp xem lại mạng nhé.'); return render(); } if (reg0.installing || reg0.waiting) { shown = Date.now(); offer(); toast('Có bản mới, đang tải.'); } else toast(`Đang là bản mới nhất, ${ui.version}.`); render(); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act]?.(el.dataset.v, el); });
 document.addEventListener('input', e => {
@@ -316,12 +317,23 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 if (st.active && !st.hold && now() - st.active.startedAt < 6 * 3600e3) { ui.view = 'session'; ui.say = { i: st.active.cur, text: 'Đang tập dở. {HLV} giữ nguyên chỗ sếp dừng, tiếp thôi.' }; }
 render(); syncNow();
 
-let waiting;
+// ---- bản mới: tự thay khi sếp vừa mở app và không dở việc gì; còn lại thì để dòng nhắc nằm yên tới khi bấm
+let waiting, reg0, shown = Date.now();
+const idle = () => !st.active && !ui.ob && ui.view !== 'done' && !$('#sheet').open;
+const swap = () => { try { sessionStorage.setItem('moi', '1'); } catch { /* không sao */ } waiting.postMessage('skip'); };
+function offer() {
+  if (!reg0?.waiting || !navigator.serviceWorker.controller) return;
+  waiting = reg0.waiting; if (idle() && Date.now() - shown < 15000) return swap();
+  if (!ui.update) { ui.update = true; if (!ui.view && !ui.ob && !$('#sheet').open) render(); }
+}
+const checkUpdate = () => reg0?.update().then(offer).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) { waiting = reg.waiting; if (ui.view !== 'session') toast('Có bản app mới.', { act: 'reload', label: 'Cập nhật' }); } };
-    offer(); reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', offer));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const watch = w => w?.addEventListener('statechange', offer);
+    reg0 = reg; offer(); watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { shown = Date.now(); checkUpdate(); } }); // iPhone giữ app ngủ nền rất lâu, nên mở lại là kiểm tra
+  try { if (sessionStorage.getItem('moi')) { sessionStorage.removeItem('moi'); toast('App vừa cập nhật bản mới.'); } } catch { /* không sao */ }
 }
