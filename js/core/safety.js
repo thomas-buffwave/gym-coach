@@ -1,7 +1,7 @@
 // Luật an toàn cho buổi tập tới từ bên ngoài (Buu gửi). App và công cụ dòng lệnh của Buu dùng chung đúng tệp này.
 // rulesFor: từ sổ thật, tính ra trần cho từng bài. checkNext: so một buổi với các trần đó.
 import { EX, SLOTS } from './exercises.js';
-import { PLACES, fits } from './plan.js';
+import { PLACES, fits, prescribe } from './plan.js';
 import { perWeek } from './round.js';
 import { nextTarget, exposures, stepFor, capKg, round1, repStep, repCap, hasKg, vnDay, daysBetween } from './progress.js';
 
@@ -20,7 +20,7 @@ export function limitFor(ex, slot, ctx) {
   const { lo, hi } = SLOTS[slot];
   const top = lo && !last ? 0 : HELD.includes(t.code) ? t.kg : Math.max(t.kg, Math.min(cap, round1(lastKg + step)));
   const reps = LOWER.includes(t.code) || !last ? (lo && !last ? hi : t.reps) : lo ? hi : Math.max(t.reps, Math.min(repCap(ex, t.kg || 1, step), t.reps + 2 * repStep(ex)));
-  return { ex: ex.id, name: ex.name, load: ex.load, unit: ex.unit, side: ex.side, now: t.kg, kg: hasKg(ex) ? top : 0, reps, rir: LOWER.includes(t.code) ? t.rir : !last ? Math.max(3, t.rir - 1) : Math.max(2, t.rir - 1), sets: t.sets, step, base: lo || ex.reps, code: t.code };
+  return { ex: ex.id, name: ex.name, load: ex.load, unit: ex.unit, side: ex.side, now: t.kg, kg: hasKg(ex) ? top : 0, reps, rir: LOWER.includes(t.code) ? t.rir : !last ? Math.max(3, t.rir - 1) : Math.max(2, t.rir - 1), sets: lo && last && !LOWER.includes(t.code) ? Math.max(t.sets, prescribe(slot, ctx.phase, ctx.guard).sets) : t.sets, had: t.sets, step, base: lo || ex.reps, code: t.code };
 }
 
 export function rulesFor({ st, base, ctx, now }) {
@@ -59,6 +59,7 @@ export function checkNext(rules, next) {
     slots.add(i.slot); exs.add(i.ex);
     if (!c) { no('không hợp dụng cụ hoặc chỗ đang đau.'); continue; }
     if (!int(i.sets) || i.sets < 1 || i.sets > c.sets) no(`${i.sets} set, tối đa ${c.sets}.`);
+    if (c.had && i.sets > c.had && i.kg > c.now) no('vừa thêm set vừa lên tạ. Mỗi lần chỉ đổi một thứ.');
     if (!int(i.rir) || i.rir < c.rir || i.rir > 5) no(`chừa ${i.rir} rep, phải chừa ít nhất ${c.rir}.`);
     if (!int(i.reps) || i.reps < 5 || i.reps > c.reps) no(`${i.reps} ${c.unit === 'sec' ? 'giây' : 'rep'}, phải từ 5 đến ${c.reps}.`);
     if (!int(i.rest) || i.rest < 60 || i.rest > 300) no(`nghỉ ${i.rest} giây, phải từ 60 đến 300.`);

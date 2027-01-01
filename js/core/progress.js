@@ -51,6 +51,7 @@ export function repCap(ex, kg, step) {
 // Trái tim của app: mục tiêu buổi tới cho một bài.
 export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false }) {
   const base = prescribe(slot, phase, guard);
+  if (SLOTS[slot].lo && base.sets > 2 && !okSets(sessions, ex.id, base.sets)) { base.sets = 2; delete base.rests; } // lên ba set phải chờ huấn luyện viên duyệt
   const step = stepFor(ex, steps), { lo, hi } = SLOTS[slot], r0 = lo || ex.reps; // có lo thì chỗ này tập theo khoảng rep lo–hi
   const range = hi ? { hi } : {}; const pace = { ...(base.rests ? { rests: base.rests } : {}), ...(base.move ? { move: base.move } : {}) };
   const light = phase.kind === 'easy' || ease;
@@ -119,6 +120,9 @@ export function adjustNextSet({ ex, target, set, steps, first, profile }) {
   if (first && step && set.rir >= target.rir + 1 && set.reps >= target.reps && round1(set.kg + step) <= capKg(ex, profile, step)) return { kg: round1(set.kg + step), reps: target.reps, code: 'up' };
   return { kg: set.kg, reps: target.reps, code: set.rir < target.rir - 1 ? 'near' : 'same' };
 }
+
+// Huấn luyện viên đã cho bài này lên ba set chưa: nhìn buổi gần nhất của bài, bỏ tuần nhẹ và hôm mệt
+const okSets = (sessions, id, n) => exposures(sessions, id).find(e => e.kind !== 'easy' && !e.target.tired)?.target.sets >= n;
 
 export function makeItem({ slot, ex: exId, ctx }) {
   const ex = EX[exId];
