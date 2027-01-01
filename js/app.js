@@ -16,7 +16,7 @@ import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn,
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -276,7 +276,8 @@ const ACT = {
   },
   // trong ngày
   water: v => { commit(E.addDaily(st, now(), 'water', +v)); render(); },
-  walk: v => { commit(E.addDaily(st, now(), 'walk', +v)); render(); },
+  'ask-steps': () => { const n = st.days[E.dayKey(now())]?.steps; openSheet(html`<h2>Hôm nay đi bao nhiêu bước?</h2><p class="soft">Mở app Sức khoẻ trên iPhone, xem mục Bước rồi chép tổng số vào đây.</p><input class="in big" id="typed" inputmode="numeric" autocomplete="off" aria-label="Tổng số bước hôm nay" value="${n || ''}"><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-steps">Ghi</button></div>`); const i = $('#typed'); i.focus(); i.select(); },
+  'save-steps': () => { const t = $('#typed').value.replace(/[\s.,]/g, ''), n = +t; if (!/^\d+$/.test(t) || n > 100000) return toast('Số này lạ quá, sếp xem lại nhé.'); closeSheet(); commit(E.setSteps(st, now(), n)); render(); },
   'ask-weight': () => { const w = E.currentWeight(st); openSheet(html`<h2>Hôm nay nặng bao nhiêu?</h2><input class="in big" id="typed" inputmode="decimal" autocomplete="off" aria-label="Cân nặng, kg" value="${w ? fmt(w) : ''}"><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-weight">Ghi</button></div>`); const i = $('#typed'); i.focus(); i.select(); },
   'save-weight': () => { const n = parseNum($('#typed').value); if (n === null || n < 30 || n > 250) return toast('Số này lạ quá, sếp xem lại nhé.'); closeSheet(); commit(E.addWeight(st, now(), n)); render(); },
   'plan-day': v => { ui.planDay = v; render(); },
@@ -319,7 +320,7 @@ render(); syncNow();
 
 // ---- bản mới: tự thay khi sếp vừa mở app và không dở việc gì; còn lại thì để dòng nhắc nằm yên tới khi bấm
 let waiting, reg0, shown = Date.now();
-const idle = () => !st.active && !ui.ob && ui.view !== 'done' && !$('#sheet').open;
+const idle = () => !st.active && (!ui.ob || (ui.ob.step < 0 && !ui.ob.editing)) && ui.view !== 'done' && !$('#sheet').open;
 const swap = () => { try { sessionStorage.setItem('moi', '1'); } catch { /* không sao */ } waiting.postMessage('skip'); };
 function offer() {
   if (!reg0?.waiting || !navigator.serviceWorker.controller) return;

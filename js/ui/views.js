@@ -27,11 +27,11 @@ export function backupLine(st, now) {
 
 function daily(st, now) {
   const w = S.waterToday(st, now), goal = st.profile.waterGoal ? st.profile.waterGoal * 1000 : null, behind = goal ? S.waterPace(goal, now) - w : 0;
-  const walk = st.days[dayKey(now)]?.walk || 0, kg = currentWeight(st), cells = goal ? Math.min(20, Math.ceil(goal / 250)) : 0;
+  const steps = st.days[dayKey(now)]?.steps || 0, avg = S.stepsAvg(st, now), kg = currentWeight(st), cells = goal ? Math.min(20, Math.ceil(goal / 250)) : 0;
   return html`<h2>Trong ngày</h2><div class="mod pad"><div class="row"><span><span class="soft">Nước</span><br><span class="n xl" id="water">${fmt(w / 1000)}</span> <span class="soft">${goal ? `trên ${fmt(goal / 1000)} ` : ''}lít</span></span><button class="link" data-act="water" data-v="-250" ${w ? '' : 'hidden'}>Bớt 250</button></div>
       ${goal ? meter(Math.floor(w / 250), cells) : ''}${behind >= 500 ? html`<p class="gap">Đang chậm nhịp. Uống một cốc rồi chia đều phần còn lại, đừng dồn một lúc.</p>` : ''}</div>
     <div class="keys gap"><button class="key" data-act="water" data-v="250">+250 ml</button><button class="key" data-act="water" data-v="500">+500 ml</button></div>
-    <ul class="mod" style="margin-top:14px"><li><span class="grow">Đi bộ<br><span class="soft small">${S.walkWeek(st, now)} phút trong 7 ngày</span></span><span class="n">${walk} phút</span>${walk ? html`<button class="key mini n" data-act="walk" data-v="-10" aria-label="Bớt 10 phút">−</button>` : ''}<button class="key mini n" data-act="walk" data-v="10" aria-label="Thêm 10 phút">+10</button></li>
+    <ul class="mod" style="margin-top:14px"><li><span class="grow">Bước chân${avg ? html`<br><span class="soft small">Trung bình tuần ${big(avg)}</span>` : ''}</span><span class="${steps ? 'n' : 'soft'}" id="steps">${steps ? big(steps) : 'chưa ghi'}</span><button class="key mini" data-act="ask-steps">Ghi</button></li>
     <li><span class="grow">Cân nặng</span><span class="${kg ? 'n' : 'soft'}">${kg ? `${fmt(kg)}kg` : 'chưa cân'}</span><button class="key mini" data-act="ask-weight">Ghi</button></li></ul>`;
 }
 

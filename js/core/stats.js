@@ -58,10 +58,10 @@ export function weightRate(weights) {
   return ((last.kg - from.kg) / from.kg) * 100 / (days / 7);
 }
 export const waterToday = (st, now) => st.days[dayKey(now)]?.water || 0;
-export const walkWeek = (st, now) => { // 7 ngày gần nhất
-  let t = 0;
-  for (let i = 0; i < 7; i++) t += st.days[dayKey(now - i * DAY)]?.walk || 0;
-  return t;
+// Bước chân trung bình 7 ngày gần nhất, chỉ tính ngày có ghi
+export const stepsAvg = (st, now) => {
+  const all = Array.from({ length: 7 }, (_, i) => st.days[dayKey(now - i * DAY)]?.steps || 0).filter(Boolean);
+  return all.length ? Math.round(all.reduce((a, b) => a + b) / all.length) : 0;
 };
 // Nhịp uống: chia đều từ 7 giờ tới 21 giờ
 export function waterPace(goalMl, now) {

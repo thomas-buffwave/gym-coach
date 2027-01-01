@@ -183,9 +183,11 @@ export const clearHold = st => ({ ...st, hold: null, easeLeft: Math.max(st.easeL
 
 export function addDaily(st, now, field, amount) {
   const k = dayKey(now);
-  const d = st.days[k] || { water: 0, walk: 0 };
-  return { ...st, days: { ...st.days, [k]: { ...d, [field]: Math.max(0, d[field] + amount) } } };
+  const d = st.days[k] || { water: 0 };
+  return { ...st, days: { ...st.days, [k]: { ...d, [field]: Math.max(0, (d[field] || 0) + amount) } } };
 }
+// Tổng bước của cả ngày: ghi lại thì thay số cũ, không cộng dồn
+export const setSteps = (st, now, steps) => { const k = dayKey(now); return { ...st, days: { ...st.days, [k]: { water: 0, ...st.days[k], steps } } }; };
 export function addWeight(st, now, kg) {
   const d = dayKey(now);
   return { ...st, weights: [...st.weights.filter(w => w.d !== d), { d, kg }].sort((a, b) => a.d < b.d ? -1 : 1) };
