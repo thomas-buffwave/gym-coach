@@ -1,0 +1,193 @@
+// Mọi thay đổi trạng thái của app đi qua đây. Không đụng tới giao diện hay bộ nhớ máy.
+import { EX } from './exercises.js';
+import { buildPlan, startPosition, alternatives, fits, pickExercise, phaseAt, PLACES } from './plan.js';
+import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY } from './progress.js';
+import { rulesFor, checkNext, latestSession, restDays } from './safety.js';
+import { where } from './round.js';
+import { SLOTS } from './exercises.js';
+import { startTimer } from './timer.js';
+import { COACH } from './name.js';
+
+export const VERSION = 2; // 1: bản 1.0.0. 2: thêm checkin, prep, checks, gone
+export const freshState = now => ({
+  v: VERSION, createdAt: now, profile: null, plan: null, position: 0, sessions: [], active: null,
+  hold: null, easeLeft: 0, swaps: {}, weights: [], days: {},
+  checkin: null, prep: null, checks: [], gone: [],
+  settings: { steps: { db: 2, one: 2, mach: 5, bar: 5 }, theme: 'auto', sound: true, coach: { ...COACH } }, lastBackup: null,
+});
+
+export { dayKey };
+// Sổ của bản cũ: thêm phần còn thiếu, viết lại lời giải thích giáo án theo cách đặt tên mới
+export function upgrade(state, now) {
+  const f = freshState(now), old = (state.v || 1) < VERSION;
+  return { ...f, ...state, settings: { ...f.settings, ...state.settings }, v: VERSION, plan: old && state.plan && state.profile ? { ...state.plan, why: buildPlan(state.profile).why } : state.plan ?? null };
+}
+
+export function applyProfile(st, profile, now) {
+  const plan = buildPlan(profile);
+  const old = st.plan && !st.plan.blocked ? st.plan : null;
+  let position = st.position;
+  if (!plan.blocked) {
+    if (!old && !st.sessions.length) position = startPosition(profile, plan);
+    else if (old && old.days.length !== plan.days.length) position = Math.floor(st.position / old.days.length) * plan.days.length;
+  }
+  const weights = profile.weight && !st.weights.length ? [{ d: dayKey(now), kg: profile.weight }] : st.weights;
+  return { ...st, profile, plan, position, weights, swaps: {} };
+}
+
+// Câu hỏi thăm chỉ có giá trị trong ngày. Chỗ đau hôm nay được cộng vào chỗ đau trong hồ sơ.
+export const checkinToday = (st, now) => st.checkin?.day === dayKey(now) ? st.checkin : null;
+export const setCheckin = (st, now, c) => ({ ...st, checkin: { day: dayKey(now), ...c } });
+const isTired = c => !!c && (c.feel === 'tired' || c.sleep === 'short');
+const ctxOf = (st, phase, now) => {
+  const c = checkinToday(st, now);
+  return {
+    phase, sessions: st.sessions, profile: { ...st.profile, weight: currentWeight(st), pains: [...new Set([...st.profile.pains, ...(c?.pains || [])])] }, guard: st.plan.guard,
+    steps: st.settings.steps, now, ease: st.easeLeft > 0, tired: isTired(c),
+  };
+};
+export const currentWeight = st => st.weights.length ? st.weights[st.weights.length - 1].kg : st.profile?.weight || null;
+const easier = it => ({ ...it, target: { ...it.target, sets: Math.max(1, it.target.sets - 1), rir: Math.min(4, it.target.rir + 1), tired: true } });
+
+// Buổi kế theo giáo án trong máy, chưa tính buổi Buu gửi
+export function basePreview(st, now) {
+  if (!st.plan || st.plan.blocked) return null;
+  const w = where(st, now), { day, phase } = w;
+  const ctx = ctxOf(st, phase, now), pains = ctx.profile.pains, gear = PLACES[st.profile.place].gear, used = [];
+  const short = checkinToday(st, now)?.short, slots = short ? day.slots.filter(s => SLOTS[s.slot].main) : day.slots; // ít giờ thì chỉ tập bài chính
+  const items = (slots.length ? slots : day.slots).flatMap(s => {
+    let ex = st.swaps[`${day.key}:${s.slot}`] || s.ex;
+    if (!fits(EX[ex], gear, pains)) ex = pickExercise(s.slot, gear, pains, st.profile.avoid, [...used, ...day.slots.map(x => x.ex)]);
+    if (!ex || used.includes(ex)) return [];
+    used.push(ex);
+    const it = makeItem({ slot: s.slot, ex, ctx });
+    return [ctx.tired ? easier(it) : it];
+  });
+  return { ...w, items };
+}
+export function nextRules(st, now) {
+  const base = basePreview(st, now);
+  return base && rulesFor({ st, base, ctx: ctxOf(st, base.phase, now), now });
+}
+export const preview = basePreview;
+
+// plan: kết quả của prepare() trong exchange.js. Không có thì tập theo giáo án trong máy.
+export function startSession(st, now, { tired = false, plan = null } = {}) {
+  if (st.hold) throw new Error('hold');
+  if (st.active) return st;
+  const p = basePreview(st, now), c = checkinToday(st, now), by = plan?.src === 'buu' ? 'buu' : 'app';
+  let items = p.items;
+  if (by === 'buu') {
+    const bad = checkNext(nextRules(st, now), { items: plan.items }); if (bad.length) throw new Error(bad[0]); // xét lại lần cuối ngay lúc vào tập
+    items = plan.items.map(({ slot, ex, why, ...t }) => ({ slot, ex, name: EX[ex].name, side: EX[ex].side, target: { ...t, code: 'coach', why }, sets: [], note: '', pain: false, skipped: false }));
+  } else if (tired && !isTired(c)) items = items.map(easier);
+  const check = c && { id: `r${now}`, at: now, after: latestSession(st.sessions)?.id || '', rest: restDays(st.sessions, now), feel: c.feel, sleep: c.sleep, pains: c.pains || [], short: !!c.short, by, line: plan?.line || '' };
+  return { ...st, checks: check ? [...(st.checks || []), check].slice(-40) : st.checks, active: {
+    id: `s${now}`, startedAt: now, week: p.week, phase: p.phase.kind, dayKey: p.day.key, name: p.day.name, position: st.position, by,
+    eased: st.easeLeft > 0, tired: tired || isTired(c), items, cur: 0, timer: null, note: '',
+  } };
+}
+// Chưa ghi set nào thì còn đổi về giáo án trong máy được
+export const canUndo = st => !!st.active && st.active.by === 'buu' && !st.active.items.some(i => i.sets.length);
+export const undoPrepared = (st, now) => canUndo(st) ? startSession({ ...st, active: null, checks: (st.checks || []).slice(0, -1) }, now) : st;
+
+const editItem = (st, i, f) => ({ ...st, active: { ...st.active, items: st.active.items.map((it, k) => k === i ? f(it) : it) } });
+
+// Set bút chì kế tiếp: số Buu gợi ý, đã tính phản ứng của set vừa xong
+export function pencil(st, i) {
+  const it = st.active.items[i];
+  if (!it.sets.length) return { kg: it.target.kg, reps: it.target.reps, code: 'same' };
+  const first = !exposures(st.sessions, it.ex).length;
+  return adjustNextSet({ ex: EX[it.ex], target: it.target, set: it.sets[it.sets.length - 1], steps: st.settings.steps, first, profile: st.profile });
+}
+
+export function logSet(st, i, set, now, at = null) {
+  const clean = { kg: Math.max(0, +set.kg || 0), reps: Math.max(0, Math.round(+set.reps || 0)), rir: Math.min(5, Math.max(0, set.rir)), at: now };
+  let next = editItem(st, i, it => ({ ...it, skipped: false, sets: at === null ? [...it.sets, clean] : it.sets.map((s, k) => k === at ? { ...clean, at: s.at } : s) }));
+  if (at === null) next = { ...next, active: { ...next.active, timer: startTimer(now, st.active.items[i].target.rest) } };
+  return next;
+}
+export const removeSet = (st, i, k) => editItem(st, i, it => ({ ...it, sets: it.sets.filter((_, n) => n !== k) }));
+export const setNote = (st, i, note) => editItem(st, i, it => ({ ...it, note }));
+export const setPain = (st, i, pain) => editItem(st, i, it => ({ ...it, pain }));
+export const skipItem = (st, i, skipped) => editItem(st, i, it => ({ ...it, skipped }));
+export const setActive = (st, patch) => ({ ...st, active: { ...st.active, ...patch } });
+
+export function swapOptions(st, i) {
+  const it = st.active.items[i];
+  const used = st.active.items.map(x => x.ex);
+  const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])];
+  return alternatives(it.slot, it.ex, { ...st.profile, pains }, st.profile.avoid).filter(id => !used.includes(id))
+    .sort((a, b) => (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).slice(0, 3); // máy bận thì bài khác dụng cụ lên trước
+}
+export function swapItem(st, i, exId, now, forever) {
+  const a = st.active;
+  const { phase } = where(st, a.startedAt);
+  const it = a.items[i];
+  const fresh = makeItem({ slot: it.slot, ex: exId, ctx: ctxOf(st, phase, now) });
+  fresh.from = it.from || it.ex; // nhớ bài gốc để sổ ghi cả hai
+  if (a.tired) fresh.target = easier(fresh).target;
+  // Set đã tập của bài cũ vẫn giữ thành một dòng riêng để không mất nhật ký
+  const items = it.sets.length ? [...a.items.slice(0, i), { ...it, closed: true }, fresh, ...a.items.slice(i + 1)] : a.items.map((x, k) => k === i ? fresh : x);
+  const cur = it.sets.length ? i + 1 : i;
+  const swaps = forever ? { ...st.swaps, [`${a.dayKey}:${it.slot}`]: exId } : st.swaps;
+  return { ...st, swaps, active: { ...a, items, cur } };
+}
+
+export const itemDone = it => it.skipped || it.closed || it.sets.length >= it.target.sets;
+export function sessionProgress(a) {
+  const live = a.items.filter(i => !i.closed);
+  const planned = live.reduce((s, i) => s + i.target.sets, 0);
+  const did = a.items.reduce((s, i) => s + (i.closed ? 0 : Math.min(i.sets.length, i.target.sets)), 0);
+  return { planned, did, ratio: planned ? did / planned : 0 };
+}
+
+export function finishSession(st, now) {
+  const a = st.active;
+  const { ratio } = sessionProgress(a);
+  const counted = ratio >= 0.5;
+  const { timer, cur, ...rest } = a;
+  const lastSet = Math.max(a.startedAt, ...a.items.flatMap(i => i.sets.map(s => s.at)));
+  const session = { ...rest, endedAt: now - lastSet > 3 * 3600e3 ? lastSet : now, counted }; // quên bấm kết thúc thì lấy giờ set cuối
+  const sessions = a.items.some(i => i.sets.length) ? [...st.sessions, session] : st.sessions;
+  return {
+    ...st, sessions, active: null,
+    position: counted ? st.position + 1 : st.position,
+    easeLeft: counted && a.eased ? Math.max(0, st.easeLeft - 1) : st.easeLeft,
+  };
+}
+
+// Buổi sau của từng bài vừa tập, dùng cho lời Buu sau buổi
+export function outlook(st, session, now) {
+  if (st.plan.blocked) return [];
+  const n = st.plan.days.length, week = Math.floor(st.position / n);
+  const nextPos = st.plan.days.findIndex(d => d.key === session.dayKey);
+  const nextWeek = nextPos >= 0 && st.position % st.plan.days.length > nextPos ? week + 1 : week;
+  const phase = st.plan.kind === 'ppl' ? where(st, now + 7 * DAY).phase : phaseAt(nextWeek);
+  return session.items.filter(i => i.sets.length && !i.closed).map(i => ({
+    item: i, next: nextTarget({ ...ctxOf(st, phase, now), ease: !session.counted && st.easeLeft > 0, ex: EX[i.ex], slot: i.slot }),
+  }));
+}
+
+export function halt(st, signs, now) {
+  let next = st;
+  if (st.active) {
+    const { timer, cur, ...rest } = st.active;
+    const s = { ...rest, endedAt: now, counted: false, halted: true };
+    next = { ...st, active: null, sessions: s.items.some(i => i.sets.length) ? [...st.sessions, s] : st.sessions };
+  }
+  return { ...next, hold: { at: now, signs } };
+}
+export const clearHold = st => ({ ...st, hold: null, easeLeft: Math.max(st.easeLeft, st.plan?.days?.length || 0) });
+
+export function addDaily(st, now, field, amount) {
+  const k = dayKey(now);
+  const d = st.days[k] || { water: 0, walk: 0 };
+  return { ...st, days: { ...st.days, [k]: { ...d, [field]: Math.max(0, d[field] + amount) } } };
+}
+export function addWeight(st, now, kg) {
+  const d = dayKey(now);
+  return { ...st, weights: [...st.weights.filter(w => w.d !== d), { d, kg }].sort((a, b) => a.d < b.d ? -1 : 1) };
+}
+export const removeSession = (st, id) => ({ ...st, sessions: st.sessions.filter(s => s.id !== id), gone: [...(st.gone || []), id].slice(-200) });
+export const setMemo = (st, id, note) => ({ ...st, sessions: st.sessions.map(s => s.id === id ? { ...s, note } : s) });

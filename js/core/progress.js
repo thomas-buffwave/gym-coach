@@ -1,0 +1,127 @@
+import { EX, SLOTS } from './exercises.js';
+import { prescribe } from './plan.js';
+
+export const DAY = 86400000;
+export const dayKey = ms => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+// Ngày nghỉ luôn đếm theo lịch Việt Nam (GMT+7), để app và Buu đếm ra cùng một số dù máy để múi giờ nào
+export const vnDay = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+export const vnTime = ms => new Date(ms + 7 * 3600e3).toISOString().slice(11, 16);
+export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const STEP_DEFAULT = { db: 2, one: 2, mach: 5, bar: 5 };
+export const hasKg = ex => !['body', 'band'].includes(ex.load);
+export const stepFor = (ex, steps = {}) => hasKg(ex) ? (steps[ex.load] || STEP_DEFAULT[ex.load]) : 0;
+export const round1 = n => Math.round(n * 100) / 100;
+export const floorTo = (kg, step) => step ? Math.max(step, round1(Math.floor(kg / step + 1e-6) * step)) : 0;
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+
+// Mức tạ tối đa bác sĩ dặn, tính trên tổng tạ nâng (tạ đơn hai tay thì chia đôi)
+export function capKg(ex, profile, step) {
+  if (!profile?.maxKg || !hasKg(ex)) return Infinity;
+  return round1(Math.floor(profile.maxKg / (ex.load === 'db' ? 2 : 1) / step + 1e-6) * step);
+}
+
+// Tạ buổi đầu: ước lượng thấp từ cân nặng, làm tròn xuống. Không có cân nặng thì lấy bậc nhỏ nhất.
+export function startKg(ex, profile, steps) {
+  if (!hasKg(ex)) return 0;
+  const step = stepFor(ex, steps);
+  if (!profile.weight) return step;
+  const k = profile.exp === 'regular' ? 1.3 : profile.exp === 'new' ? 0.8 : 1;
+  return floorTo(profile.weight * ex.start * k, step);
+}
+
+// Những lần tập trước của một bài, mới nhất trước, bỏ bài bị bỏ qua.
+export function exposures(sessions, exId) {
+  const out = [];
+  for (const s of sessions) for (const it of s.items) {
+    if (it.ex === exId && it.sets.length) out.push({ at: s.startedAt, kind: s.phase, eased: !!s.eased, target: it.target, sets: it.sets, pain: !!it.pain });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+export function repStep(ex) { return ex.unit === 'sec' ? 5 : 1; }
+export function repCap(ex, kg, step) {
+  if (ex.unit === 'sec') return ex.reps + 40;
+  if (!hasKg(ex)) return ex.reps + 5;
+  return ex.reps + (step / kg > 0.1 ? 4 : 2); // bậc tạ nhảy hơn 10% thì phải dư rep nhiều hơn mới lên
+}
+
+// Trái tim của app: mục tiêu buổi tới cho một bài.
+export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false }) {
+  const base = prescribe(slot, phase, guard);
+  const step = stepFor(ex, steps), { lo, hi } = SLOTS[slot], r0 = lo || ex.reps; // có lo thì chỗ này tập theo khoảng rep lo–hi
+  const range = hi ? { hi } : {};
+  const light = phase.kind === 'easy' || ease;
+  const sets = light ? 2 : base.sets;
+  const rir = light ? 4 : base.rir;
+  const all = exposures(sessions, ex.id);
+  const cap = capKg(ex, profile, step);
+  const done = (kg, reps, code, extra = {}) => kg > cap
+    ? { kg: cap, reps: r0, sets, rir, rest: base.rest, ...range, ...extra, code: 'limit' }
+    : { kg, reps, sets, rir, rest: base.rest, ...range, code, ...extra };
+
+  if (!all.length) return done(lo ? 0 : startKg(ex, profile, steps), r0, 'first', { rir: Math.max(rir, 3) }); // bài mới thì luôn chừa ít nhất 3 rep
+
+  const full = all.filter(e => e.kind !== 'easy'); // tuần nhẹ không dùng để xét lên tạ
+  const last = full[0] || all[0];
+  const kg = last.sets[last.sets.length - 1].kg;
+  const at = last.sets.filter(s => s.kg === kg);
+  const reps = lo ? Math.min(hi, Math.max(lo, last.target.reps)) : last.target.reps;
+  const low = f => step ? Math.min(floorTo(kg * f, step), Math.max(step, round1(kg - step))) : 0;
+
+  if (all[0].pain) return done(low(0.8), r0, 'pain', { from: kg });
+
+  const gap = Math.floor((now - all[0].at) / DAY);
+  if (ease) return done(low(0.8), r0, 'ease', { from: kg });
+  if (gap >= 28) return done(low(0.8), r0, 'gap', { from: kg, gap, sets: 2, rir: 4 });
+  if (gap >= 14) return done(low(0.9), r0, 'gap', { from: kg, gap });
+  if (phase.kind === 'easy') return done(low(0.9), r0, 'easy', { from: kg });
+
+  if (all[0].kind === 'easy' && all[0].sets.some(s => s.rir === 0)) return done(low(0.9), r0, 'hard', { from: kg });
+
+  const spare = avg(at.map(s => s.rir));
+  const hardest = Math.min(...at.map(s => s.rir));
+  const wanted = last.target.rir;
+  const missed = e => {
+    const w = e.sets[e.sets.length - 1].kg;
+    return e.sets.some(s => s.kg === w && s.reps < e.target.reps - repStep(ex));
+  };
+
+  if (hardest === 0 || spare <= wanted - 2) return done(low(0.9), Math.min(reps, r0), 'hard', { from: kg });
+  if (lo && phase.kind === 'intro') return done(kg, reps, 'base'); // hai tuần đầu chỉ lấy số nền
+  if (missed(last)) {
+    if (lo && full[1] && missed(full[1])) return done(kg, reps, 'flag'); // giữ tạ, báo huấn luyện viên
+    return full[1] && missed(full[1])
+      ? done(low(0.9), r0, 'stuck', { from: kg }) : done(kg, reps, 'missed');
+  }
+  if (at.length < Math.min(2, last.target.sets)) return done(kg, reps, 'settle');
+  const met = at.every(s => s.reps >= reps) && spare >= wanted - 0.5;
+  if (!met) return done(kg, reps, 'hold');
+  if (guard && sets > last.target.sets) return done(kg, reps, 'moresets');
+
+  if (lo) {
+    const least = Math.min(...at.map(s => s.reps)), up = Math.min(hi, Math.max(reps, least) + 1);
+    if (least >= hi && hardest >= wanted) return step ? done(round1(kg + step), lo, 'load', { from: kg }) : done(0, hi, 'cap');
+    return up > reps ? done(kg, up, 'rep', { fromReps: reps }) : done(kg, reps, 'hold');
+  }
+  if (step && spare >= wanted + 1) return done(round1(kg + step), r0, 'light', { from: kg });
+  if (reps < repCap(ex, kg, step)) return done(kg, reps + repStep(ex), 'rep', { fromReps: reps });
+  if (step) return done(round1(kg + step), r0, 'load', { from: kg });
+  return done(0, reps, 'cap');
+}
+
+// Chỉnh ngay trong buổi cho set kế tiếp
+export function adjustNextSet({ ex, target, set, steps, first, profile }) {
+  const step = stepFor(ex, steps);
+  if (set.rir === 0) return { kg: step ? Math.max(step, round1(set.kg - step)) : 0, reps: target.reps, code: 'down' };
+  if (first && step && set.rir >= target.rir + 1 && set.reps >= target.reps && round1(set.kg + step) <= capKg(ex, profile, step)) return { kg: round1(set.kg + step), reps: target.reps, code: 'up' };
+  return { kg: set.kg, reps: target.reps, code: set.rir < target.rir - 1 ? 'near' : 'same' };
+}
+
+export function makeItem({ slot, ex: exId, ctx }) {
+  const ex = EX[exId];
+  return { slot, ex: exId, name: ex.name, side: ex.side, target: nextTarget({ ...ctx, ex, slot }), sets: [], note: '', pain: false, skipped: false };
+}
+export const isMain = slot => SLOTS[slot].main;

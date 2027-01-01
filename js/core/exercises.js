@@ -1,0 +1,123 @@
+// Thư viện bài tập. Không ảnh: chỉ có lời nhắc kỹ thuật do Buu tự viết.
+// load: db = tạ đơn mỗi tay · one = một quả tạ đơn · mach = máy/cáp · bar = thanh đòn · band = dây · body = thể trọng
+// gear: mọi dụng cụ phải có. avoid: vùng đang đau thì loại bài này.
+// start: tỉ lệ cân nặng cơ thể để ƯỚC LƯỢNG tạ buổi đầu (Buu tự chọn mức thấp, không phải số nghiên cứu).
+const E = (id, name, muscle, also, load, gear, reps, start, avoid, cue, extra = {}) =>
+  ({ id, name, muscle, also, load, gear, reps, start, avoid, cue, unit: 'rep', side: false, ...extra });
+
+export const EXERCISES = [
+  // Ngồi xổm / đẩy chân
+  E('goblet', 'Goblet squat', 'dui', ['mong', 'bung'], 'one', ['db'], 10, 0.12, ['knee'], 'Ôm tạ sát ngực, ngồi xuống giữa hai gót, thở ra khi đứng lên.'),
+  E('legpress', 'Leg press', 'dui', ['mong'], 'mach', ['machine'], 12, 0.5, ['knee'], 'Lưng dưới dính ghế. Xuống tới khi hông sắp bị cuốn lên thì dừng.'),
+  E('boxsquat', 'Squat chạm ghế', 'dui', ['mong'], 'body', [], 10, 0, [], 'Chạm nhẹ mép ghế rồi đứng lên, đừng ngồi phịch xuống.'),
+  E('bwsquat', 'Squat thể trọng', 'dui', ['mong'], 'body', [], 12, 0, ['knee'], 'Ba giây đi xuống, gối hướng theo mũi chân.'),
+  E('lunge', 'Lunge lùi cầm tạ', 'dui', ['mong'], 'db', ['db'], 8, 0.05, ['knee'], 'Bước lùi, hạ thẳng xuống, dồn lực vào gót chân trước.', { side: true }),
+  E('bwlunge', 'Lunge lùi thể trọng', 'dui', ['mong'], 'body', [], 8, 0, ['knee'], 'Vịn tường nếu chao. Gối sau hạ gần chạm sàn.', { side: true }),
+  // Gập hông
+  E('rdl', 'Romanian deadlift tạ đơn', 'dui_sau', ['mong', 'lung'], 'db', ['db'], 10, 0.12, ['back'], 'Đẩy hông ra sau, tạ trượt sát đùi, lưng phẳng. Không nín hơi.'),
+  E('legcurl', 'Cuốn chân máy', 'dui_sau', [], 'mach', ['machine'], 12, 0.2, [], 'Kéo gót về mông, hạ chậm trong ba giây.'),
+  E('hipthrust', 'Hip thrust', 'mong', ['dui_sau'], 'bar', ['barbell', 'bench'], 12, 0.3, ['back'], 'Cằm hơi cúi, đẩy hông tới khi thân người thẳng, không ưỡn lưng.'),
+  E('dbbridge', 'Cầu mông đặt tạ', 'mong', ['dui_sau'], 'one', ['db'], 12, 0.12, [], 'Đặt tạ lên hông, đẩy gót, giữ một nhịp ở trên.'),
+  E('bridge', 'Cầu mông', 'mong', ['dui_sau'], 'body', [], 12, 0, [], 'Đẩy gót, siết mông một nhịp ở trên rồi hạ chậm.'),
+  // Đẩy ngang
+  E('dbbench', 'Đẩy ngực tạ đơn', 'nguc', ['tay_sau', 'vai'], 'db', ['db', 'bench'], 10, 0.1, ['shoulder'], 'Kéo bả vai ra sau, khuỷu chếch khoảng 45 độ, thở ra khi đẩy.'),
+  E('chestmach', 'Đẩy ngực máy', 'nguc', ['tay_sau'], 'mach', ['machine'], 10, 0.25, ['shoulder'], 'Tay cầm ngang giữa ngực, đẩy đều, không khoá cứng khuỷu.'),
+  E('floorpress', 'Đẩy ngực nằm sàn', 'nguc', ['tay_sau'], 'db', ['db'], 10, 0.09, [], 'Khuỷu chạm nhẹ sàn rồi đẩy lên. Biên độ ngắn nên vai đỡ căng.'),
+  E('incpushup', 'Hít đất kê cao tay', 'nguc', ['tay_sau', 'vai'], 'body', [], 10, 0, ['shoulder', 'wrist'], 'Tay kê lên bàn chắc, người thẳng một đường, hạ ngực chạm mép.'),
+  E('bandpress', 'Đẩy ngực dây', 'nguc', ['tay_sau'], 'band', ['band'], 12, 0, [], 'Dây vòng sau lưng, đẩy tới trước, về chậm.'),
+  E('incdb', 'Đẩy ngực dốc lên', 'nguc', ['vai', 'tay_sau'], 'db', ['db', 'bench'], 10, 0.08, ['shoulder'], 'Ghế dốc khoảng 30 độ. Hạ tạ ngang ngực trên.'),
+  // Đẩy đứng, vai
+  E('dbpress', 'Đẩy vai tạ đơn', 'vai', ['tay_sau'], 'db', ['db'], 10, 0.07, ['shoulder', 'back'], 'Ngồi tựa lưng nếu có ghế, sườn khép lại, đẩy lên và thở ra.'),
+  E('shmach', 'Đẩy vai máy', 'vai', ['tay_sau'], 'mach', ['machine'], 10, 0.15, ['shoulder'], 'Chỉnh ghế cho tay cầm ngang vai. Lưng tựa hẳn vào ghế.'),
+  E('lateral', 'Dang vai', 'vai', [], 'db', ['db'], 15, 0.03, ['shoulder'], 'Dẫn bằng khuỷu, dừng ngang vai, không vung người.'),
+  E('bandlateral', 'Dang vai dây', 'vai', [], 'band', ['band'], 15, 0, ['shoulder'], 'Đạp dây dưới chân, nâng chậm tới ngang vai.'),
+  E('pullapart', 'Kéo dãn dây ngang ngực', 'vai', ['lung'], 'band', ['band'], 15, 0, [], 'Tay gần thẳng, kéo dây dãn ra ngang ngực, siết bả vai.'),
+  // Kéo
+  E('cablerow', 'Kéo cáp ngồi', 'lung', ['tay_truoc'], 'mach', ['machine'], 12, 0.3, [], 'Ngực mở, kéo tay cầm về rốn, thân người đứng yên.'),
+  E('dbrow', 'Chèo tạ đơn', 'lung', ['tay_truoc'], 'one', ['db'], 10, 0.14, [], 'Một tay tì ghế hoặc bàn, kéo khuỷu về phía hông.', { side: true }),
+  E('bandrow', 'Chèo dây', 'lung', ['tay_truoc'], 'band', ['band'], 12, 0, [], 'Móc dây chắc chắn, kéo khuỷu ra sau, giữ một nhịp.'),
+  E('pulldown', 'Kéo xà máy tay rộng', 'lung', ['tay_truoc'], 'mach', ['machine'], 10, 0.35, [], 'Kéo thanh về ngực trên, không ngả người lấy đà.'),
+  E('bandpulldown', 'Kéo dây từ trên xuống', 'lung', ['tay_truoc'], 'band', ['band'], 12, 0, [], 'Móc dây trên cao, kéo khuỷu về sườn.'),
+  E('swimmer', 'Nằm sấp kéo khuỷu', 'lung', ['vai'], 'body', [], 12, 0, ['back'], 'Nằm sấp, nâng ngực nhẹ, kéo khuỷu về sườn và siết bả vai.'),
+  // Tay
+  E('curl', 'Cuốn tay trước', 'tay_truoc', [], 'db', ['db'], 12, 0.06, ['wrist'], 'Khuỷu sát sườn, hạ chậm hết tầm.'),
+  E('bandcurl', 'Cuốn tay trước dây', 'tay_truoc', [], 'band', ['band'], 12, 0, [], 'Đạp dây, cuốn lên đều, hạ chậm.'),
+  E('pushdown', 'Đẩy cáp tay sau', 'tay_sau', [], 'mach', ['machine'], 12, 0.12, [], 'Khuỷu đứng yên bên sườn, duỗi hết tay.'),
+  E('bandpushdown', 'Đẩy dây tay sau', 'tay_sau', [], 'band', ['band'], 12, 0, [], 'Móc dây trên cao, khuỷu ép sườn, duỗi xuống.'),
+  // Bài riêng của vòng Push, Pull, Leg
+  E('incmach', 'Đẩy ngực dốc lên máy', 'nguc', ['vai', 'tay_sau'], 'mach', ['machine'], 10, 0.2, ['shoulder'], 'Chỉnh ghế cho tay cầm ngang ngực trên, lưng dính ghế, đẩy đều.'),
+  E('fly', 'Ép ngực máy hoặc cáp', 'nguc', [], 'mach', ['machine'], 12, 0.12, ['shoulder'], 'Khuỷu hơi cong và giữ nguyên, ép hai tay về trước ngực, mở ra chậm.'),
+  E('cablelat', 'Dang vai cáp', 'vai', [], 'mach', ['machine'], 12, 0.03, ['shoulder'], 'Cáp thấp, kéo chéo trước người, dẫn bằng khuỷu, dừng ngang vai.', { side: true }),
+  E('ohtri', 'Duỗi tay sau qua đầu, cáp', 'tay_sau', [], 'mach', ['machine'], 12, 0.1, ['shoulder'], 'Quay lưng về cáp, khuỷu hướng tới trước, duỗi hết tay. Không ưỡn lưng.'),
+  E('pulldown_close', 'Kéo xà máy tay hẹp', 'lung', ['tay_truoc'], 'mach', ['machine'], 10, 0.35, [], 'Tay cầm hẹp, kéo về ngực trên, khuỷu đi sát sườn.'),
+  E('csrow', 'Chèo máy tựa ngực', 'lung', ['tay_truoc'], 'mach', ['machine'], 10, 0.25, [], 'Ngực dính đệm suốt bài, kéo khuỷu ra sau, siết bả vai một nhịp.'),
+  E('sapull', 'Kéo cáp thẳng tay', 'lung', [], 'mach', ['machine'], 12, 0.15, ['shoulder'], 'Tay gần thẳng, kéo thanh từ ngang mắt xuống đùi bằng cơ xô.'),
+  E('facepull', 'Kéo cáp về mặt', 'vai', ['lung'], 'mach', ['machine'], 12, 0.12, [], 'Cáp ngang mặt, kéo dây về hai bên tai, khuỷu cao, siết vai sau.'),
+  E('revfly', 'Dang vai sau máy', 'vai', ['lung'], 'mach', ['machine'], 12, 0.1, [], 'Ngực tựa đệm, tay gần thẳng, mở ra ngang vai, về chậm.'),
+  E('hammer', 'Cuốn tay búa', 'tay_truoc', [], 'db', ['db'], 12, 0.06, [], 'Hai lòng bàn tay quay vào nhau, khuỷu sát sườn, hạ chậm.'),
+  E('legext', 'Duỗi chân máy', 'dui', [], 'mach', ['machine'], 12, 0.2, ['knee'], 'Lưng dính ghế, duỗi chân lên, giữ một nhịp, hạ chậm ba giây.'),
+  E('calf', 'Nhón bắp chân máy', 'bap_chan', [], 'mach', ['machine'], 12, 0.3, [], 'Hạ gót hết tầm, nhón lên cao nhất, giữ một nhịp.'),
+  E('bwcalf', 'Nhón bắp chân một chân', 'bap_chan', [], 'body', [], 12, 0, [], 'Vịn tường, đứng mũi chân trên bậc, hạ gót chậm rồi nhón cao.', { side: true }),
+  // Thân giữa: chọn bài giữ thân ổn định, không gập bụng có tạ
+  E('plank', 'Plank', 'bung', [], 'body', [], 20, 0, ['shoulder'], 'Siết mông, thở đều suốt bài. Lưng võng xuống là dừng.', { unit: 'sec' }),
+  E('deadbug', 'Dead bug', 'bung', [], 'body', [], 8, 0, [], 'Lưng dưới ép sàn, duỗi tay chân đối bên, thở ra khi duỗi.', { side: true }),
+  E('birddog', 'Bird dog', 'bung', ['lung'], 'body', [], 8, 0, ['wrist'], 'Duỗi tay chân đối bên, hông không xoay.', { side: true }),
+  E('pallof', 'Pallof press', 'bung', [], 'mach', ['machine'], 10, 0.07, [], 'Đứng ngang với cáp, đẩy thẳng tay, đừng để người bị xoay.', { side: true }),
+  E('bandpallof', 'Pallof press dây', 'bung', [], 'band', ['band'], 10, 0, [], 'Dây ngang ngực, đẩy thẳng tay, giữ hai nhịp.', { side: true }),
+  E('sideplank', 'Plank nghiêng', 'bung', [], 'body', [], 15, 0, ['shoulder'], 'Gập gối cho nhẹ. Hông nâng cao, thở đều.', { unit: 'sec', side: true }),
+];
+
+export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+
+export const MUSCLES = {
+  nguc: 'Ngực', lung: 'Lưng', vai: 'Vai', dui: 'Đùi trước', dui_sau: 'Đùi sau', mong: 'Mông',
+  tay_truoc: 'Tay trước', tay_sau: 'Tay sau', bap_chan: 'Bắp chân', bung: 'Bụng',
+};
+
+// Bài xếp theo thứ tự ưu tiên; bài đầu tiên hợp dụng cụ và không đụng vùng đau sẽ được chọn.
+const R = (label, main, lo, hi, rest, pool) => ({ label, main, lo, hi, rest, pool });
+export const SLOTS = {
+  squat: { label: 'Ngồi xổm', main: true, pool: ['goblet', 'legpress', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
+  press_leg: { label: 'Đẩy chân', main: true, pool: ['legpress', 'goblet', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
+  lunge: { label: 'Từng chân', main: true, pool: ['lunge', 'bwlunge', 'legcurl', 'boxsquat', 'dbbridge', 'bridge'] },
+  hinge: { label: 'Gập hông', main: true, pool: ['rdl', 'legcurl', 'dbbridge', 'bridge'] },
+  glute: { label: 'Mông', main: true, pool: ['hipthrust', 'dbbridge', 'bridge'] },
+  push: { label: 'Đẩy ngang', main: true, pool: ['dbbench', 'floorpress', 'chestmach', 'incpushup', 'bandpress'] },
+  push_inc: { label: 'Đẩy dốc', main: true, pool: ['incdb', 'chestmach', 'incpushup', 'floorpress', 'bandpress'] },
+  press: { label: 'Đẩy vai', main: true, pool: ['dbpress', 'shmach', 'bandlateral', 'pullapart', 'dbrow', 'cablerow'] },
+  row: { label: 'Kéo ngang', main: true, pool: ['cablerow', 'dbrow', 'bandrow', 'swimmer'] },
+  row_one: { label: 'Chèo một tay', main: true, pool: ['dbrow', 'cablerow', 'bandrow', 'swimmer'] },
+  pull: { label: 'Kéo dọc', main: true, pool: ['pulldown', 'bandpulldown', 'dbrow', 'bandrow', 'swimmer'] },
+  delt: { label: 'Vai giữa', main: false, pool: ['lateral', 'bandlateral', 'pullapart', 'dbrow', 'cablerow'] },
+  bi: { label: 'Tay trước', main: false, pool: ['curl', 'bandcurl', 'cablerow', 'dbrow'] },
+  tri: { label: 'Tay sau', main: false, pool: ['pushdown', 'bandpushdown', 'floorpress', 'bandpress'] },
+  core_hold: { label: 'Giữ thân', main: false, pool: ['plank', 'deadbug', 'birddog'] },
+  core_bug: { label: 'Thân giữa', main: false, pool: ['deadbug', 'birddog', 'plank'] },
+  // Vòng Push, Pull, Leg: mỗi chỗ có khoảng rep và giờ nghỉ riêng, tạ để trống tới khi có số thật
+  p1_bench: R('Đẩy ngang', true, 8, 12, 120, ['chestmach', 'dbbench', 'floorpress', 'incpushup', 'bandpress']),
+  p1_inc: R('Đẩy dốc', true, 8, 12, 120, ['incdb', 'incmach', 'chestmach', 'incpushup', 'floorpress']),
+  p1_press: R('Đẩy vai', true, 8, 12, 120, ['dbpress', 'shmach', 'facepull', 'bandlateral', 'pullapart']),
+  p1_lat: R('Vai giữa', false, 12, 15, 60, ['lateral', 'cablelat', 'bandlateral', 'revfly', 'pullapart']),
+  p1_tri: R('Tay sau', false, 10, 15, 60, ['pushdown', 'ohtri', 'bandpushdown']),
+  k1_wide: R('Kéo dọc', true, 8, 12, 120, ['pulldown', 'pulldown_close', 'bandpulldown', 'dbrow']),
+  k1_row: R('Kéo ngang', true, 8, 12, 120, ['cablerow', 'csrow', 'dbrow', 'bandrow']),
+  k1_one: R('Chèo một tay', true, 10, 12, 90, ['dbrow', 'csrow', 'cablerow', 'bandrow']),
+  k1_face: R('Vai sau', false, 12, 15, 60, ['facepull', 'revfly', 'pullapart']),
+  k1_curl: R('Tay trước', false, 10, 15, 60, ['curl', 'hammer', 'bandcurl']),
+  l_press: R('Đẩy chân', true, 10, 12, 120, ['legpress', 'goblet', 'boxsquat', 'bwsquat']),
+  l_rdl: R('Gập hông', true, 10, 12, 120, ['rdl', 'hipthrust', 'dbbridge', 'bridge']),
+  l_ext: R('Đùi trước', true, 12, 15, 90, ['legext', 'goblet', 'bwsquat', 'boxsquat']),
+  l_curl: R('Đùi sau', false, 10, 15, 90, ['legcurl', 'dbbridge', 'bridge']),
+  l_calf: R('Bắp chân', false, 12, 15, 60, ['calf', 'bwcalf']),
+  p2_press: R('Đẩy vai', true, 8, 12, 120, ['shmach', 'dbpress', 'facepull', 'bandlateral', 'pullapart']),
+  p2_inc: R('Đẩy dốc', true, 8, 12, 120, ['incmach', 'incdb', 'chestmach', 'incpushup', 'floorpress']),
+  p2_fly: R('Ép ngực', true, 12, 15, 90, ['fly', 'chestmach', 'dbbench', 'bandpress']),
+  p2_lat: R('Vai giữa', false, 12, 15, 60, ['cablelat', 'lateral', 'bandlateral', 'revfly', 'pullapart']),
+  p2_tri: R('Tay sau', false, 10, 15, 60, ['ohtri', 'pushdown', 'bandpushdown']),
+  k2_row: R('Kéo ngang', true, 8, 12, 120, ['csrow', 'cablerow', 'dbrow', 'bandrow']),
+  k2_close: R('Kéo dọc', true, 8, 12, 120, ['pulldown_close', 'pulldown', 'bandpulldown', 'dbrow']),
+  k2_sa: R('Cơ xô', true, 12, 15, 90, ['sapull', 'bandpulldown', 'bandrow']),
+  k2_rev: R('Vai sau', false, 12, 15, 60, ['revfly', 'facepull', 'pullapart']),
+  k2_ham: R('Tay trước', false, 10, 15, 60, ['hammer', 'curl', 'bandcurl']),
+  core_twist: { label: 'Chống xoay', main: false, pool: ['pallof', 'bandpallof', 'sideplank', 'deadbug'] },
+};
