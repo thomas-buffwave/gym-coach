@@ -3,6 +3,7 @@ import { EX } from '../core/exercises.js';
 import { pencil, itemDone, sessionProgress, swapOptions, canUndo } from '../core/engine.js';
 import { exposures, stepFor } from '../core/progress.js';
 import { reason, fmt, unitOf } from '../core/coach.js';
+import { roshi } from './roshi.js';
 import { readTimer, clock } from '../core/timer.js';
 
 export const noKg = ex => ex.load === 'body' || ex.load === 'band';
@@ -38,11 +39,12 @@ export function sessionView(st, now, ui) {
     return html`<button class="set ${s ? 'did' : ''} ${now1 ? 'cur' : ''} ${ui.fresh === `${i}:${k}` ? 'fresh' : ''}" ${s ? html`data-act="edit-set" data-v="${k}" aria-label="Sửa set ${k + 1}, đã ghi ${pair(ex, s)}, dư ${r5(s.rir)}"` : html`disabled aria-label="Set ${k + 1}, dự kiến ${pair(ex, next)}"`}>Set ${k + 1}${s ? `, dư ${r5(s.rir)}` : ''}<span class="n">${pair(ex, s || next)}</span>${p ? `trước ${pair(ex, p)}` : 'lần đầu'}</button>`;
   };
   const top = html`<div class="top"><button data-act="leave">Tạm ra</button><button class="n" data-act="list" aria-label="Bài ${i + 1} trên ${a.items.length}, mở danh sách bài">${i + 1}/${a.items.length}</button><button class="red" data-act="signs">Dấu hiệu lạ</button></div>`;
+  const tick1 = done && !editing && it.sets.length ? html`<svg class="tickmark" viewBox="0 0 26 22" aria-hidden="true"><path d="M3 12l7 7L23 3"/></svg>` : '', good = ui.say?.i === i && ui.say.tone === 'ok';
   const lcd = html`<section class="lcd">
     <div class="row soft"><span id="rest-t">${resting ? r.done ? html`<i class="live"></i>Hết giờ nghỉ, vào set` : a.planned?.move ? 'Nghỉ chuyển bài' : 'Đang nghỉ' : done && !editing ? 'Xong bài này' : ex.load === 'db' ? 'Kg tính mỗi tay' : ex.side ? 'Rep tính mỗi bên' : a.name}</span><span>${cur >= 0 ? `Set ${cur + 1} trên ${rows}` : `${it.sets.length} set`}</span></div>
-    ${resting ? html`<div class="big" id="rest-n" role="timer">${r.done ? '+' + clock(r.over) : clock(r.left)}</div><div class="seg" id="rest-s" aria-hidden="true">${Array.from({ length: SEGS }, (_, k) => html`<i class="${k < segsOn(r) ? 'on' : ''}"></i>`)}</div><div class="name">${ex.name}</div>`
-      : html`<div class="name" style="margin-top:8px">${ex.name}</div><div class="big aimnum">${noKg(ex) ? '' : html`${kgOr(t.kg)}<small>kg</small>×`}${t.reps}${ex.unit === 'sec' ? html`<small>giây</small>` : ''}</div>`}
-    <p class="note" aria-live="polite">${note}</p>${resting ? '' : html`<p class="soft tall note">${ex.cue}</p>`}${it.note ? html`<p class="soft small" style="padding-bottom:8px">Ghi chú: ${it.note}</p>` : ''}
+    ${resting ? html`<div class="big" id="rest-n" role="timer">${r.done ? '+' + clock(r.over) : clock(r.left)}</div><div class="seg" id="rest-s" aria-hidden="true">${Array.from({ length: SEGS }, (_, k) => html`<i class="${k < segsOn(r) ? 'on' : ''}"></i>`)}</div>`
+      : html`<div class="name" style="margin-top:8px">${tick1}${ex.name}</div><div class="big aimnum">${noKg(ex) ? '' : html`${kgOr(t.kg)}<small>kg</small>×`}${t.reps}${ex.unit === 'sec' ? html`<small>giây</small>` : ''}</div>`}
+    ${resting ? html`<div class="who"><div><div class="name">${tick1}${ex.name}</div><p class="note" aria-live="polite">${note}</p></div>${roshi(done && good ? 'thumb' : ui.fresh && good ? 'nod' : 'curl')}</div>` : html`<p class="note" aria-live="polite">${note}</p>`}${resting ? '' : html`<p class="soft tall note">${ex.cue}</p>`}${it.note ? html`<p class="soft small" style="padding-bottom:8px">Ghi chú: ${it.note}</p>` : ''}
     <div class="sets">${Array.from({ length: rows }, (_, k) => cell(k))}</div></section>`;
   const keys = html`<div class="keys">${resting ? html`<button class="key" data-act="more-rest">+30 giây</button><button class="key" data-act="end-rest">Vào set</button>` : html`${it.closed ? '' : html`<button class="key" data-act="swap"><span>Máy bận?<br>Đổi bài</span></button>`}<button class="key" data-act="pain" ${it.pain ? html`aria-pressed="true"` : ''}>${it.pain ? 'Đã báo đau' : 'Bị đau'}</button>`}<button class="key" data-act="more">Thêm</button></div>`;
   if (!askable) {

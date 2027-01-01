@@ -102,6 +102,18 @@ export function pencil(st, i) {
   return adjustNextSet({ ex: EX[it.ex], target: it.target, set: it.sets[it.sets.length - 1], steps: st.settings.steps, first, profile: st.profile });
 }
 
+// Mốc tạ mới của một bài: nặng hơn mọi buổi trước, đúng mức app giao, còn dư từ 2 rep và không đau. Tự ý chất thêm tạ thì không tính, để khỏi xúi tập quá sức
+export function newRecord(st, i, k) {
+  const it = st.active.items[i], s = it.sets[k], ex = EX[it.ex]; if (!s || it.pain || ['body', 'band'].includes(ex.load)) return null;
+  const was = Math.max(0, ...st.sessions.flatMap(x => x.items.filter(y => y.ex === it.ex).flatMap(y => y.sets.map(z => z.kg))));
+  const given = pencil({ ...st, active: { ...st.active, items: st.active.items.map((x, j) => j === i ? { ...x, sets: x.sets.slice(0, k) } : x) } }, i).kg;
+  return was && s.kg > Math.max(was, ...it.sets.slice(0, k).map(x => x.kg)) && s.kg <= given && s.rir >= 2 ? { ex: it.ex, from: was, to: s.kg } : null;
+}
+export function sessionRecords(st, session) {
+  const was = { ...st, sessions: st.sessions.filter(s => s.startedAt < session.startedAt), active: session };
+  return session.items.map((it, i) => it.sets.map((_, k) => newRecord(was, i, k)).filter(Boolean).pop()).filter(Boolean);
+}
+
 export function logSet(st, i, set, now, at = null) {
   const clean = { kg: Math.max(0, +set.kg || 0), reps: Math.max(0, Math.round(+set.reps || 0)), rir: Math.min(5, Math.max(0, set.rir)), at: now };
   const a = st.active, log = a.items.flatMap(x => x.sets.map(s => s.at)), before = log.length ? Math.max(...log) : 0;

@@ -8,6 +8,7 @@ import * as S from '../core/stats.js';
 import { restList, clock } from '../core/timer.js';
 import { DAY, dayKey, nextTarget } from '../core/progress.js';
 import { DOWS } from './onboarding.js';
+import { roshi } from './roshi.js';
 import { noKg, r5, pair } from './session.js';
 import { shareSwitches } from './buu.js';
 import { prepare, hasPrep } from '../core/exchange.js';
@@ -137,10 +138,11 @@ export const sessionSheet = s => html`<h2>${s.name}</h2><p class="soft">${dateLo
 
 const ARROW = { load: 'Lên tạ', light: 'Lên tạ', rep: 'Thêm rep', hard: 'Hạ tạ', stuck: 'Hạ tạ', pain: 'Hạ tạ', easy: 'Tuần nhẹ', moresets: 'Thêm set', base: 'Giữ', flag: 'Giữ', missed: 'Giữ', hold: 'Giữ', settle: 'Giữ', cap: 'Đổi cách', limit: 'Giới hạn', gap: 'Nhẹ lại', ease: 'Nhẹ lại' };
 export const label = t => (['hard', 'stuck', 'pain'].includes(t.code) && t.from === t.kg) ? 'Giữ' : ARROW[t.code] || '';
-export function doneView(st, session, looks, now, ui) {
-  const ra = S.restAvg(session), v = sessionVerdict(session), bk = backupLine(st, now), vol = S.sessionVolume(session), cell = (n, t) => html`<div><div class="n" style="font-size:34px;line-height:1.1">${n}</div><div class="soft">${t}</div></div>`;
+export const party = s => sessionVerdict(s).tone === 'ok' && s.counted && !s.halted;
+export function doneView(st, session, looks, now, ui, records = []) {
+  const ra = S.restAvg(session), v = sessionVerdict(session), bk = backupLine(st, now), vol = S.sessionVolume(session), cell = (n, t) => html`<div><div class="n" data-count="${n}" style="font-size:34px;line-height:1.1">${big(n)}</div><div class="soft">${t}</div></div>`;
   return html`<main class="page cta"><div class="head"><h1>${session.name} đã ghi</h1><span class="n">${dm(session.startedAt)}</span></div>
-    <section class="lcd"><div class="row">${cell(S.sessionSets(session), 'set')}${cell(Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000)), 'phút')}${vol ? cell(big(vol), 'kg') : ''}</div><p style="margin-top:14px">${v.text}</p>${ra ? html`<p class="soft gap">Nghỉ giữa set trung bình ${clock(ra.real)}, đề ra ${clock(ra.plan)}.</p>` : ''}</section>${sync(ui)}
+    <section class="lcd"><div class="row">${cell(S.sessionSets(session), 'set')}${cell(Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000)), 'phút')}${vol ? cell(Math.round(vol), 'kg') : ''}</div><div class="who say" style="margin-top:14px"><p style="align-self:center">${v.text}</p>${roshi(party(session) ? records.length ? 'lift' : 'thumb' : 'nod')}</div>${ra ? html`<p class="soft gap">Nghỉ giữa set trung bình ${clock(ra.real)}, đề ra ${clock(ra.plan)}.</p>` : ''}</section>${records.length ? html`<h2>Mốc tạ mới</h2><ul class="mod">${records.map(r => html`<li class="newrec"><b class="grow">${EX[r.ex].name}</b><span class="n">${fmt(r.from)} → ${fmt(r.to)}kg</span></li>`)}</ul>` : ''}${sync(ui)}
     ${looks.length ? html`<h2>Lần tới {HLV} đổi gì</h2><ul class="mod">${looks.map(({ item, next }) => { const ex = EX[item.ex]; return html`<li class="cmp"><div class="row"><b>${ex.name}</b>${aim(ex, next)}</div><p class="soft small">${next.code === 'rep' && ex.unit === 'sec' ? 'Thêm giây' : label(next)}. ${reason(ex, next).replaceAll('Lần trước', 'Hôm nay').replace('Lần này', 'Lần tới')}</p></li>`; })}</ul>` : ''}
     <button class="key left" style="margin-top:16px" data-act="memo" data-v="${session.id}"><span><b>${session.note ? 'Sửa ghi chú buổi' : 'Ghi chú buổi này'}</b>${session.note ? html`<small>${session.note}</small>` : ''}</span></button>
     <p class="soft small" style="margin:16px 0 8px">${bk.text}.</p><button class="key" data-act="export">Sao lưu nhật ký</button></main>
@@ -159,7 +161,7 @@ export function bookView(st, now, ui) {
     ${isRound(st) ? html`<h2>Nhịp tập</h2><ul class="mod"><li><span class="grow">Tối đa trong 7 ngày<br><span class="soft small">Hai tuần đầu luôn là 3</span></span><select class="in" aria-label="Số buổi tối đa trong 7 ngày" style="width:118px;margin:0;box-shadow:inset 0 0 0 1.5px var(--line);min-height:46px" data-change="cap">${CAPS.map(c => html`<option value="${c}" ${(st.settings.cap || 3) === c ? 'selected' : ''}>${c} buổi</option>`)}</select></li></ul>` : ''}
     <h2>Bậc tạ ở chỗ tập</h2><ul class="mod">${step('db', 'Tạ đơn, mỗi tay', [1, 2, 2.5])}${step('one', 'Một quả tạ đơn', [1, 2, 2.5, 4])}${step('mach', 'Máy và cáp', [2.5, 5, 7, 10])}${step('bar', 'Thanh đòn', [2.5, 5, 10])}</ul>
     <h2>Hiển thị</h2><div class="keys">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, t]) => html`<button class="key" data-act="theme" data-v="${v}" aria-pressed="${st.settings.theme === v}">${t}</button>`)}</div>
-    <div class="mod" style="margin-top:14px"><button class="sw" role="switch" data-act="sound" aria-checked="${st.settings.sound}"><i></i><span>Kêu khi hết giờ nghỉ<small>Chỉ kêu khi app đang mở. Khoá máy thì iPhone không cho kêu, mở lại giờ vẫn đúng.</small></span></button></div>
+    <div class="mod" style="margin-top:14px"><button class="sw" role="switch" data-act="fx" aria-checked="${st.settings.fx !== false}"><i></i><span>Hiệu ứng chuyển động<small>Tắt thì đỡ tốn pin hơn một chút</small></span></button><button class="sw" role="switch" data-act="sound" aria-checked="${st.settings.sound}"><i></i><span>Kêu khi hết giờ nghỉ<small>Chỉ kêu khi app đang mở. Khoá máy thì iPhone không cho kêu, mở lại giờ vẫn đúng.</small></span></button></div>
     <h2>Hồ sơ</h2><div class="stack"><button class="key" data-act="ask-coach">Huấn luyện viên: {HLV}</button><button class="key" data-act="edit-profile">Sửa câu trả lời</button><button class="link mid red" data-act="signs">Báo dấu hiệu lạ</button><button class="link mid red" data-act="ask-wipe">Xoá toàn bộ sổ trong máy này</button></div>
     <p class="soft small" style="margin-top:24px">App chỉ là sổ tập, không phải bác sĩ. Bản ${ui.version}.</p><button class="link mid" data-act="check-update">Kiểm tra bản mới</button></main>`;
 }

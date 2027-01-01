@@ -4,7 +4,7 @@ import { stepFor, round1, capKg } from './core/progress.js';
 import { readTimer, extendTimer, clock } from './core/timer.js';
 import { makeBackup, readFile, fileName, BackupError } from './core/backup.js';
 import { makeStore, idbAdapter } from './core/store.js';
-import { afterSet, fmt } from './core/coach.js';
+import { afterSet, fmt, big } from './core/coach.js';
 import * as X from './core/exchange.js';
 import { setCoach, coach, named, cleanName, cleanBot, botOk, COACH } from './core/name.js';
 import { latestSession } from './core/safety.js';
@@ -15,8 +15,9 @@ import * as V from './ui/views.js';
 import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, dialAngle, ANGLE } from './ui/session.js';
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
+import * as F from './ui/fx.js';
 
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -38,13 +39,13 @@ function theme() {
 }
 let lastKey = '';
 function render() {
-  theme(); setCoach(st.settings.coach); syncLine();
+  theme(); F.setFx(st.settings.fx !== false); setCoach(st.settings.coach); syncLine();
   let key, view;
   if (loaded.broken && !st.profile && !ui.ob) { key = 'broken'; view = html`<main class="page"><div class="head"><h1>Sổ bị lỗi</h1></div><section class="lcd"><p>Dữ liệu trong máy không đọc được. {HLV} chưa xoá gì cả.</p></section><div class="stack" style="margin-top:14px"><button class="key hot" data-act="pick-file">Khôi phục từ tệp</button><button class="key" data-act="save-broken">Lưu phần bị lỗi ra tệp</button><button class="link mid red" data-act="ask-wipe">Xoá và bắt đầu lại</button></div></main>`; }
   else if (ui.ob || !st.profile) { ui.ob ||= { step: -1, d: blank(), pre: [], editing: false }; key = 'ob' + ui.ob.step; view = onboardingView(ui.ob, ui.ob.editing); }
   else if (st.hold) { key = 'hold'; view = V.holdView(st); }
   else if (ui.view === 'session' && st.active) { key = 'sess' + st.active.cur; view = sessionView(st, now(), ui); }
-  else if (ui.view === 'done' && ui.done) { key = 'done'; view = V.doneView(st, ui.done.session, ui.done.looks, now(), ui); }
+  else if (ui.view === 'done' && ui.done) { key = 'done'; view = V.doneView(st, ui.done.session, ui.done.looks, now(), ui, ui.done.records); }
   else if (ui.view === 'offer' && !st.active && (ui.today = X.prepare(st, now()))) { key = 'offer'; view = B.offerView(ui.today, E.preview(st, now()).day.name, ui); }
   else {
     key = ui.tab;
@@ -53,8 +54,11 @@ function render() {
     view = html`${body}${V.tabs(ui.tab)}`;
   }
   const keep = key === lastKey ? [scrollY, $('.sess .lcd')?.scrollTop || 0, $('.sets')?.scrollLeft || 0] : [0, 0, 0];
+  const from = lastKey, ghost = F.leave(from, key), play = ui.play; ui.play = null;
   app.innerHTML = String(view);
   scrollTo(0, keep[0]); const l = $('.sess .lcd'); if (l) l.scrollTop = keep[1]; const c = $('.sets .cur'); if (c) c.parentNode.scrollLeft = Math.max(0, c.offsetLeft - 120);
+  if (from !== key) { F.arrive(from, key, ghost); if (key === 'today') { F.today(ui.weekUp); ui.weekUp = false; } if (key === 'progress') F.progress(); }
+  if (play) play();
   lastKey = key; ui.fresh = null;
 }
 
@@ -70,7 +74,7 @@ async function awake(on) {
 }
 function tick() {
   const n = $('#rest-n'), t = st.active?.timer; if (!n || !t) return;
-  const r = readTimer(t, now()), on = segsOn(r), sess = $('.sess');
+  const r = readTimer(t, now()); F.countdown(r); const on = segsOn(r), sess = $('.sess');
   n.textContent = r.done ? '+' + clock(r.over) : clock(r.left);
   [...$('#rest-s').children].forEach((i, k) => i.classList.toggle('on', k < on));
   if (sess.classList.contains('resting') === r.done) { // hết giờ: màu cam rời đồng hồ, sang phím ghi set
@@ -242,10 +246,11 @@ const ACT = {
     unlockAudio(); awake(true);
     if (!(curDraft().kg > 0) && !noKg(EX[st.active.items[st.active.cur].ex])) return toast('Chọn tạ trước đã: xoay núm kg hoặc chạm vào số để gõ.');
     const i = st.active.cur, d = curDraft(), k = ui.edit ?? st.active.items[i].sets.length, editing = ui.edit !== null;
-    commit(E.logSet(st, i, { ...d, rir: +v }, now(), editing ? ui.edit : null));
+    commit(E.logSet(st, i, { ...d, rir: +v }, now(), editing ? ui.edit : null)); const rec = editing ? null : E.newRecord(st, i, k);
     const it = st.active.items[i], set = it.sets[k];
     ui.draft = null; ui.edit = null; ui.extra = false; ui.fresh = `${i}:${k}`;
     ui.say = editing ? null : { i, ...afterSet(EX[it.ex], it, set, E.pencil(st, i), st.plan.guard) };
+    if (!editing) { const good = ui.say.tone === 'ok', ex = EX[it.ex]; ui.play = () => { F.stamp(good && !rec); if (rec) F.record(fmt(rec.from), fmt(rec.to), ex.load === 'db' ? 'kg mỗi tay' : 'kg'); }; }
     render();
   },
   'edit-set': v => { const s = st.active.items[st.active.cur].sets[+v]; if (ui.edit === +v) { ui.edit = null; ui.draft = null; } else { ui.edit = +v; ui.draft = { kg: s.kg, reps: s.reps }; } render(); },
@@ -276,13 +281,14 @@ const ACT = {
   finish: () => {
     closeSheet(); awake(false);
     const had = st.active.items.some(i => i.sets.length);
-    const n = E.finishSession(st, now()); commit(n); refreshDraft();
+    const week = E.preview(st, now())?.week, n = E.finishSession(st, now()); commit(n); refreshDraft();
     if (!had) { ui.view = null; ui.tab = 'today'; render(); return toast('Chưa có set nào nên {HLV} không ghi buổi này.'); }
     const session = n.sessions[n.sessions.length - 1]; syncNow();
-    ui.done = { session, looks: E.outlook(n, session, now()) }; ui.view = 'done'; render();
+    ui.weekUp = session.counted && !n.hold && E.preview(n, now())?.week > week;
+    ui.done = { session, looks: E.outlook(n, session, now()), records: E.sessionRecords(n, session) }; ui.play = () => F.done(V.party(session), big); ui.view = 'done'; render();
   },
   // trong ngày
-  water: v => { commit(E.addDaily(st, now(), 'water', +v)); render(); },
+  water: v => { const d = E.dayKey(now()), w = st.days[d]?.water || 0; ui.play = () => F.water(w, st.days[d]?.water || 0); commit(E.addDaily(st, now(), 'water', +v)); render(); },
   'ask-steps': () => { const n = st.days[E.dayKey(now())]?.steps; openSheet(html`<h2>Hôm nay đi bao nhiêu bước?</h2><p class="soft">Mở app Sức khoẻ trên iPhone, xem mục Bước rồi chép tổng số vào đây.</p><input class="in big" id="typed" inputmode="numeric" autocomplete="off" aria-label="Tổng số bước hôm nay" value="${n || ''}"><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-steps">Ghi</button></div>`); const i = $('#typed'); i.focus(); i.select(); },
   'save-steps': () => { const t = $('#typed').value.replace(/[\s.,]/g, ''), n = +t; if (!/^\d+$/.test(t) || n > 100000) return toast('Số này lạ quá, sếp xem lại nhé.'); closeSheet(); commit(E.setSteps(st, now(), n)); render(); },
   'ask-weight': () => { const w = E.currentWeight(st); openSheet(html`<h2>Hôm nay nặng bao nhiêu?</h2><input class="in big" id="typed" inputmode="decimal" autocomplete="off" aria-label="Cân nặng, kg" value="${w ? fmt(w) : ''}"><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-weight">Ghi</button></div>`); const i = $('#typed'); i.focus(); i.select(); },
@@ -299,6 +305,7 @@ const ACT = {
   'undo-import': () => { const o = store.old(); if (!o) return; commit(o); store.dropOld(); ui.hasOld = false; render(); toast('Đã lấy lại sổ cũ.'); },
   'save-broken': () => download(new File([loaded.broken], 'so-tap-bi-loi.txt', { type: 'text/plain' }), 'so-tap-bi-loi.txt'),
   theme: v => { commit({ ...st, settings: { ...st.settings, theme: v } }); render(); },
+  fx: () => { commit({ ...st, settings: { ...st.settings, fx: st.settings.fx === false } }); render(); },
   sound: () => { commit({ ...st, settings: { ...st.settings, sound: !st.settings.sound } }); unlockAudio(); render(); },
   'ask-wipe': () => openSheet(html`<h2>Xoá toàn bộ sổ?</h2><p>Mất hết ${st.sessions.length} buổi tập, cân nặng và câu trả lời trong máy này. ${V.backupLine(st, now()).text}.</p><div class="stack"><button class="key hot" data-act="export">Sao lưu trước đã</button><button class="key stop" data-act="wipe">Xoá hết</button><button class="link mid" data-act="close">Thôi</button></div>`),
   wipe: async () => { closeSheet(); await store.wipe(); loaded.broken = null; st = E.freshState(now()); Object.assign(ui, { link: null, prepText: '', ob: null, tab: 'today', view: null, done: null, hasOld: false }); render(); },
