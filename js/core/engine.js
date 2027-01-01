@@ -19,6 +19,7 @@ export const freshState = now => ({
 export { dayKey };
 // Sổ của bản cũ: thêm phần còn thiếu, viết lại lời giải thích giáo án theo cách đặt tên mới
 export function upgrade(state, now) {
+  if (state.plan?.kind === 'ppl' && !state.plan.first && state.profile) state = { ...state, plan: buildPlan(state.profile) }; // bản trước chưa có buổi làm quen
   const f = freshState(now), old = (state.v || 1) < VERSION;
   return { ...f, ...state, settings: { ...f.settings, ...state.settings }, v: VERSION, plan: old && state.plan && state.profile ? { ...state.plan, why: buildPlan(state.profile).why } : state.plan ?? null };
 }
@@ -47,7 +48,7 @@ const ctxOf = (st, phase, now) => {
   };
 };
 export const currentWeight = st => st.weights.length ? st.weights[st.weights.length - 1].kg : st.profile?.weight || null;
-const easier = it => ({ ...it, target: { ...it.target, sets: Math.max(1, it.target.sets - 1), rir: Math.min(4, it.target.rir + 1), tired: true } });
+const easier = it => ({ ...it, target: { ...it.target, sets: Math.max(1, it.target.sets - 1), rir: Math.max(it.target.rir, Math.min(4, it.target.rir + 1)), tired: true } });
 
 // Buổi kế theo giáo án trong máy, chưa tính buổi Buu gửi
 export function basePreview(st, now) {

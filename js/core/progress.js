@@ -36,7 +36,7 @@ export function startKg(ex, profile, steps) {
 export function exposures(sessions, exId) {
   const out = [];
   for (const s of sessions) for (const it of s.items) {
-    if (it.ex === exId && it.sets.length) out.push({ at: s.startedAt, kind: s.phase, eased: !!s.eased, target: it.target, sets: it.sets, pain: !!it.pain });
+    if (it.ex === exId && it.sets.length) out.push({ at: s.startedAt, kind: s.phase, eased: !!s.eased, first: s.dayKey === 'F0', target: it.target, sets: it.sets, pain: !!it.pain });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -54,8 +54,8 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
   const step = stepFor(ex, steps), { lo, hi } = SLOTS[slot], r0 = lo || ex.reps; // có lo thì chỗ này tập theo khoảng rep lo–hi
   const range = hi ? { hi } : {};
   const light = phase.kind === 'easy' || ease;
-  const sets = light ? 2 : base.sets;
-  const rir = light ? 4 : base.rir;
+  const sets = light ? Math.min(2, base.sets) : base.sets;
+  const rir = light ? Math.max(4, base.rir) : base.rir;
   const all = exposures(sessions, ex.id);
   const cap = capKg(ex, profile, step);
   const done = (kg, reps, code, extra = {}) => kg > cap
@@ -90,7 +90,7 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
   };
 
   if (hardest === 0 || spare <= wanted - 2) return done(low(0.9), Math.min(reps, r0), 'hard', { from: kg });
-  if (lo && phase.kind === 'intro') return done(kg, reps, 'base'); // hai tuần đầu chỉ lấy số nền
+  if (lo && (phase.kind === 'intro' || last.first)) return done(kg, reps, 'base'); // hai tuần đầu và buổi làm quen chỉ lấy số nền
   if (missed(last)) {
     if (lo && full[1] && missed(full[1])) return done(kg, reps, 'flag'); // giữ tạ, báo huấn luyện viên
     return full[1] && missed(full[1])

@@ -31,6 +31,8 @@ const PPL = [
   { key: 'P2', name: 'Push 2', focus: 'Vai và ngực trên', slots: ['p2_press', 'p2_inc', 'p2_fly', 'p2_lat', 'p2_tri'] },
   { key: 'K2', name: 'Pull 2', focus: 'Lưng dày, vai sau', slots: ['k2_row', 'k2_close', 'k2_sa', 'k2_rev', 'k2_ham'] },
 ];
+// Buổi mở đầu, một lần duy nhất, nằm ngoài vòng
+const FIRST = { key: 'F0', name: 'Toàn thân làm quen', focus: 'Dò tạ', note: 'Buổi này để làm quen và dò tạ, không phải để thử sức. Tập xong phải thấy còn khoẻ.', slots: ['f_leg', 'f_push', 'f_row', 'f_curl', 'f_pull', 'f_lat'] };
 
 const P = (kind, name, sets, rir, note) => ({ kind, name, sets, rir, note });
 const INTRO = P('intro', 'Làm quen lại', 2, 4, 'Hai set mỗi bài, set nào cũng còn dư khoảng 4 rep.');
@@ -73,7 +75,7 @@ export function buildPlan(profile) {
   }
   const gear = PLACES[profile.place].gear;
   const avoid = profile.avoid || [];
-  const days = split.map(d => {
+  const fill = d => {
     const used = [];
     const slots = d.slots.map(slot => {
       const ex = pickExercise(slot, gear, profile.pains, avoid, used);
@@ -81,15 +83,15 @@ export function buildPlan(profile) {
       return { slot, ex };
     }).filter((s, i, all) => s.ex && all.findIndex(o => o.ex === s.ex) === i);
     return { ...d, slots };
-  });
-  why.push(split === PPL ? 'Năm buổi xoay vòng: Push 1, Pull 1, Leg, Push 2, Pull 2. Nghỉ bao lâu thì mở app vẫn đúng buổi kế.' : split === UL4 ? 'Bốn buổi chia thân trên và thân dưới, mỗi nhóm cơ gặp hai lần một tuần.'
+  }, days = split.map(fill);
+  why.push(split === PPL ? 'Mở đầu bằng một buổi toàn thân làm quen, rồi năm buổi xoay vòng: Push 1, Pull 1, Leg, Push 2, Pull 2. Nghỉ bao lâu thì mở app vẫn đúng buổi kế.' : split === UL4 ? 'Bốn buổi chia thân trên và thân dưới, mỗi nhóm cơ gặp hai lần một tuần.'
     : `${split.length} buổi toàn thân, để mỗi nhóm cơ được tập ít nhất hai lần một tuần.`);
   if (split === PPL) why.push(...(profile.ball === null || profile.ball === undefined ? [] : ['Leg tránh ngày đá bóng, cả hôm trước lẫn hôm sau. Vướng thì tập buổi khác trước, Leg dời lại chứ không mất.']), 'Hai tuần đầu chỉ lấy số nền: sếp tự dò tạ, app chưa tăng.');
   if (guard) why.push(`${profile.kidney === 'yes' ? 'Vì thận' : 'Đang ở mức giữ an toàn'}: không set nào tập tới kiệt sức, luôn chừa ít nhất 2 rep, mỗi lần chỉ đổi một thứ là set hoặc tạ.`);
   if (profile.goal === 'lean') why.push('Bụng lộ ra chủ yếu nhờ giảm mỡ từ từ và giữ cơ, nên không có buổi gập bụng riêng.');
   if (profile.pains.length) why.push('{HLV} đã bỏ các bài đè lên chỗ sếp đang đau.');
   if (split !== PPL && !guard && profile.exp === 'regular') why.push('Sếp đang tập đều nên bỏ hai tuần làm quen, vào thẳng tuần 3.');
-  return { blocked: false, ...(split === PPL ? { kind: 'ppl' } : {}), guard, days, weeks: WEEKS, why };
+  return { blocked: false, ...(split === PPL ? { kind: 'ppl', first: fill(FIRST) } : {}), guard, days, weeks: WEEKS, why };
 }
 
 export const startPosition = (profile, plan) => (plan.kind !== 'ppl' && !plan.guard && profile.exp === 'regular' ? 2 * plan.days.length : 0);
@@ -109,7 +111,8 @@ export function prescribe(slot, phase, guard) {
   let sets = phase.sets;
   if (!guard && phase.kind === 'firm' && main) sets = 4;
   const rest = own || (main ? (['build', 'firm'].includes(phase.kind) ? 120 : 90) : (phase.kind === 'intro' ? 90 : 75));
-  return { sets, rir: phase.rir, rest };
+  const o = SLOTS[slot];
+  return { sets: o.sets || sets, rir: o.rir || phase.rir, rest };
 }
 
 export function sessionMinutes(items) {

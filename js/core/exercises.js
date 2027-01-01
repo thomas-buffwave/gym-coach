@@ -75,7 +75,7 @@ export const MUSCLES = {
 };
 
 // Bài xếp theo thứ tự ưu tiên; bài đầu tiên hợp dụng cụ và không đụng vùng đau sẽ được chọn.
-const R = (label, main, lo, hi, rest, pool) => ({ label, main, lo, hi, rest, pool });
+const R = (label, main, lo, hi, rest, pool, own = {}) => ({ label, main, lo, hi, rest, pool, ...own });
 export const SLOTS = {
   squat: { label: 'Ngồi xổm', main: true, pool: ['goblet', 'legpress', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
   press_leg: { label: 'Đẩy chân', main: true, pool: ['legpress', 'goblet', 'bwsquat', 'boxsquat', 'legcurl', 'dbbridge', 'bridge'] },
@@ -94,6 +94,13 @@ export const SLOTS = {
   core_hold: { label: 'Giữ thân', main: false, pool: ['plank', 'deadbug', 'birddog'] },
   core_bug: { label: 'Thân giữa', main: false, pool: ['deadbug', 'birddog', 'plank'] },
   // Vòng Push, Pull, Leg: mỗi chỗ có khoảng rep và giờ nghỉ riêng, tạ để trống tới khi có số thật
+  // Buổi toàn thân làm quen, chỉ tập một lần: số set và phần chừa lại cố định
+  f_leg: R('Đẩy chân', true, 12, 15, 120, ['legpress', 'goblet', 'boxsquat', 'bwsquat'], { sets: 1, rir: 5 }),
+  f_push: R('Đẩy ngang', true, 10, 12, 120, ['chestmach', 'dbbench', 'floorpress', 'incpushup', 'bandpress'], { sets: 2, rir: 4 }),
+  f_row: R('Kéo ngang', true, 10, 12, 120, ['cablerow', 'csrow', 'dbrow', 'bandrow'], { sets: 2, rir: 4 }),
+  f_curl: R('Đùi sau', true, 12, 15, 90, ['legcurl', 'dbbridge', 'bridge'], { sets: 1, rir: 5 }),
+  f_pull: R('Kéo dọc', true, 10, 12, 120, ['pulldown', 'pulldown_close', 'bandpulldown'], { sets: 2, rir: 4 }),
+  f_lat: R('Vai giữa', false, 12, 15, 60, ['lateral', 'cablelat', 'bandlateral', 'revfly', 'pullapart'], { sets: 1, rir: 4 }),
   p1_bench: R('Đẩy ngang', true, 8, 12, 120, ['chestmach', 'dbbench', 'floorpress', 'incpushup', 'bandpress']),
   p1_inc: R('Đẩy dốc', true, 8, 12, 120, ['incdb', 'incmach', 'chestmach', 'incpushup', 'floorpress']),
   p1_press: R('Đẩy vai', true, 8, 12, 120, ['dbpress', 'shmach', 'facepull', 'bandlateral', 'pullapart']),

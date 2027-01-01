@@ -38,7 +38,7 @@ export function readFile(text) {
 }
 export function validate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.sessions) || !Array.isArray(s.weights)) bad('Tệp sao lưu thiếu nhật ký tập.');
-  for (const d of s.plan?.days || []) if (!d.slots?.every(x => known(x.ex))) bad('Giáo án trong tệp có bài mà app này không biết.');
+  for (const d of [...(s.plan?.days || []), ...(s.plan?.first ? [s.plan.first] : [])]) if (!d.slots?.every(x => known(x.ex))) bad('Giáo án trong tệp có bài mà app này không biết.');
   if (!Object.values(s.swaps || {}).every(known)) bad('Giáo án trong tệp có bài mà app này không biết.');
   const all = s.active ? [...s.sessions, s.active] : s.sessions;
   if (s.prep) try { parseNext(JSON.stringify(s.prep.v ? s.prep : { v: 2, ...s.prep })); } catch { s.prep = null; } // buổi xếp sẵn hỏng thì bỏ, lần sau tải lại

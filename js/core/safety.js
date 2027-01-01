@@ -36,7 +36,7 @@ export function rulesFor({ st, base, ctx, now }) {
       slot: it.slot, label: SLOTS[it.slot].label, ex: it.ex, target: it.target,
       can: [...new Set([it.ex, ...SLOTS[it.slot].pool])].filter(id => fits(EX[id], gear, ctx.profile.pains) && !avoid.includes(id)).map(id => {
         const l = limitFor(EX[id], it.slot, ctx); // hôm nay báo mệt thì trần set và phần chừa lại cũng theo mức đã bớt
-        return ctx.tired ? { ...l, kg: Math.min(l.kg, l.now), sets: Math.max(1, l.sets - 1), rir: Math.min(4, l.rir + 1) } : l;
+        return ctx.tired ? { ...l, kg: Math.min(l.kg, l.now), sets: Math.max(1, l.sets - 1), rir: Math.max(l.rir, Math.min(4, l.rir + 1)) } : l;
       }),
     })),
   };
