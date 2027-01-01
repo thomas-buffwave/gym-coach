@@ -16,7 +16,7 @@ import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn,
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 
-export const APP_VERSION = '2.2.1';
+export const APP_VERSION = '2.2.2';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
