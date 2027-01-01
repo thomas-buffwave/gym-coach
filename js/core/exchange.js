@@ -41,7 +41,7 @@ export function planPayload(st, share) {
   const head = { v: SCHEMA, id: planId(last.id), after: last.id, day: vnDay(last.startedAt), perWeek: st.plan?.days?.length ? perWeek(st, last.startedAt + DAY) : 0 };
   if (st.hold || !st.plan || st.plan.blocked) return { ...head, rules: null, omitted: !share.pain, ...(share.pain ? { locked: true } : {}) };
   const plain = { ...st, checkin: null }, mask = l => ({ ...l, code: code(l.code, share) });
-  const rules = Object.fromEntries(BUCKETS.map(([d]) => { const r = nextRules(plain, last.startedAt + d * DAY); return [d, { ...r, stop: null, slots: r.slots.map(x => ({ ...x, target: mask(x.target), can: x.can.map(mask) })) }]; }));
+  const rules = Object.fromEntries(BUCKETS.map(([d]) => { const r = nextRules(plain, last.startedAt + d * DAY); return [d, { ...r, stop: null, slots: r.slots.map(x => ({ ...x, target: mask(x.target), can: x.can.map(c => { const { name, load, unit, side, ...l } = mask(c); return l; }) })) }]; })); // tên và kiểu tính thì công cụ tự tra, để bản kê vừa một ô Sheet
   // Một ô Sheet chứa tối đa 50.000 ký tự: nhiều bài tự thêm quá thì chỉ kê những bài đang nằm trong giáo án
   if (JSON.stringify(rules).length > 42000) for (const r of Object.values(rules)) for (const x of r.slots) x.can = x.can.filter(c => !isCustom(c.ex) || c.ex === x.ex);
   const custom = (st.custom || []).filter(c => !c.off).slice(-40).map(({ id, name, muscle, load, side, cue }) => ({ id, name, muscle, load, side, cue }));

@@ -56,7 +56,7 @@ export function fits(ex, gear, pains = []) {
 }
 export function alternatives(slot, currentId, profile, avoid = []) {
   const gear = PLACES[profile.place].gear;
-  return poolOf(slot, currentId).filter(id => id !== currentId && fits(EX[id], gear, profile.pains) && !avoid.includes(id));
+  return poolOf(slot, currentId).filter(id => id !== currentId && !EX[id].ask && fits(EX[id], gear, profile.pains) && !avoid.includes(id));
 }
 
 export function buildPlan(profile) {

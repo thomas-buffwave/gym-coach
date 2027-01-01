@@ -135,9 +135,9 @@ export const setActive = (st, patch) => ({ ...st, active: { ...st.active, ...pat
 export function swapOptions(st, i) {
   const it = st.active.items[i];
   const used = st.active.items.map(x => x.ex);
-  const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])];
+  const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])], plain = id => st.profile.place === 'gym' && ['band', 'body'].includes(EX[id].load); // ở phòng gym thì bài dây và tay không đứng cuối
   return alternatives(it.slot, it.ex, { ...st.profile, pains }, st.profile.avoid).filter(id => !used.includes(id))
-    .sort((a, b) => (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).reduce((l, id) => EX[id].custom || l.filter(x => !EX[x].custom).length < 3 ? [...l, id] : l, []) // máy bận thì bài khác dụng cụ lên trước, bài sếp tự thêm thì luôn hiện
+    .sort((a, b) => plain(a) - plain(b) || (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).reduce((l, id) => EX[id].custom || l.filter(x => !EX[x].custom).length < 5 ? [...l, id] : l, []) // máy bận thì bài khác dụng cụ lên trước, bài sếp tự thêm thì luôn hiện
     .sort((a, b) => !!EX[b].custom - !!EX[a].custom);
 }
 export function swapItem(st, i, exId, now, forever) {
@@ -157,7 +157,7 @@ export function swapItem(st, i, exId, now, forever) {
 // Thêm một bài ngoài giáo án vào buổi đang tập, đứng ngay sau bài hiện tại
 export function addOptions(st) {
   const used = st.active.items.map(x => x.ex), gear = PLACES[st.profile.place].gear, pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])], avoid = st.profile.avoid || [];
-  return [...customs(), ...EXERCISES].filter(e => !used.includes(e.id) && !avoid.includes(e.id) && fits(e, gear, pains)).map(e => e.id);
+  return [...customs(), ...EXERCISES].filter(e => !e.ask && !used.includes(e.id) && !avoid.includes(e.id) && fits(e, gear, pains)).map(e => e.id);
 }
 export function addItem(st, exId, now) {
   const a = st.active, { phase } = where(st, a.startedAt), ex = EX[exId];

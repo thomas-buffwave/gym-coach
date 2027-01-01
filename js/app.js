@@ -18,7 +18,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.7.0';
+export const APP_VERSION = '2.8.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -199,6 +199,7 @@ const ACT = {
   // vào buổi
   checkin: () => openCheck('local'), 'checkin-make': () => openCheck('make'),
   ck: (v, el) => { const f = el.dataset.f, c = ui.ck; if (f === 'pains') c.pains = v === 'none' ? [] : c.pains?.includes(v) ? c.pains.filter(x => x !== v) : [...(c.pains || []), v]; else c[f] = f === 'short' ? !!v : v; const d = $('#sheet'), y = d.scrollTop; openSheet(B.checkinSheet(c, ui.ckMode)); d.scrollTop = y; },
+  'ck-ok': v => { Object.assign(ui.ck, { feel: 'ok', sleep: 'ok', pains: [], short: false }); ACT[v === 'make' ? 'make' : 'start'](); },
   start: () => { if (!B.checkOk(ui.ck)) return; closeSheet(); commit(E.setCheckin(st, now(), ui.ck)); ACT['use-local'](); },
   make: () => { if (!B.checkOk(ui.ck)) return; closeSheet(); commit(E.setCheckin(st, now(), ui.ck)); ui.prepText = ''; ui.view = 'offer'; render(); },
   take: () => { unlockAudio(); const t = X.prepare(st, now()); if (!t) return render(); commit(E.startSession(st, now(), { plan: t })); enterSession(); },
@@ -260,10 +261,10 @@ const ACT = {
   'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
     const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
     commit(E.setActive(st, { timer: null, readyAt: now(), cur: k })); if (k !== i) refreshDraft(); render(); },
-  swap: () => openSheet(swapSheet(st)), pick: () => openSheet(pickSheet(st)),
+  swap: () => openSheet(swapSheet(st)), pick: v => { openSheet(pickSheet(st, v || EX[st.active.items[st.active.cur].ex].muscle)); $('#sheet .chips [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); },
   'do-add': v => { closeSheet(); commit(E.addItem(st, v, now())); refreshDraft(); render(); },
   // thêm bài mới: then cho biết lưu xong thì đổi sang bài đó, thêm vào buổi, hay chỉ cất vào kho
-  'new-ex': v => { const cur = v && EX[st.active.items[st.active.cur].ex]; ui.form = { name: '', muscle: cur ? cur.muscle : MUSCLE_TAB(), load: 'mach', side: false, cue: '', then: v || '' }; openSheet(V.exForm(ui.form, false)); },
+  'new-ex': v => { const cur = v && EX[st.active.items[st.active.cur].ex]; ui.form = { name: '', muscle: cur ? cur.muscle : MUSCLE_TAB(), load: 'mach', side: false, cue: '', then: v || '', forever: $('#forever')?.getAttribute('aria-checked') === 'true' }; openSheet(V.exForm(ui.form, false)); },
   'edit-ex': v => { const c = st.custom.find(x => x.id === v); ui.form = { ...c, then: '' }; openSheet(V.exForm(ui.form, E.usedEx(st, v))); },
   form: (v, el) => { ui.form[el.dataset.f] = v; el.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); },
   'form-side': (v, el) => { ui.form.side = !ui.form.side; el.setAttribute('aria-checked', ui.form.side); },
@@ -271,7 +272,7 @@ const ACT = {
     const f = ui.form, name = $('#ex-name').value.trim(), low = name.toLowerCase(); if (!name) return toast('Sếp gõ tên bài đã nhé.'); if (!f.muscle) return toast('Sếp chọn nhóm cơ chính đã nhé.');
     if (Object.values(EX).some(e => e.id !== f.id && !e.off && e.name.toLowerCase() === low)) return toast('Kho đã có bài tên này rồi.');
     const r = E.saveCustom(st, { ...f, name, cue: $('#ex-cue').value }, now()); closeSheet(); commit(r.st);
-    if (f.then && st.active) { commit(f.then === 'swap' ? E.swapItem(st, st.active.cur, r.id, now(), false) : E.addItem(st, r.id, now())); refreshDraft(); }
+    if (f.then && st.active) { commit(f.then === 'swap' ? E.swapItem(st, st.active.cur, r.id, now(), !!f.forever) : E.addItem(st, r.id, now())); refreshDraft(); }
     render(); if (!f.then) toast(f.id ? 'Đã sửa bài.' : `Đã thêm ${name}. Lúc tập, chọn Đổi bài hoặc Thêm để dùng.`); },
   'drop-ex': v => { const n = EX[v].name; closeSheet(); commit(E.dropCustom(st, v)); render(); toast(`Đã xoá ${n} khỏi kho.`); },
   'do-swap': v => { const forever = $('#forever').getAttribute('aria-checked') === 'true'; closeSheet(); commit(E.swapItem(st, st.active.cur, v, now(), forever)); refreshDraft(); render(); },

@@ -3,7 +3,7 @@ import { html } from './dom.js';
 
 // Tên bài kiểu tiêu đề truyện tranh: chia hai tới bốn dòng cho cân, dòng cuối tô cam. fit() lo cỡ chữ từng dòng.
 export function lines(name) {
-  const w = name.split(' ').flatMap(x => x.length > 12 && x.includes('-') ? x.split(/(?<=-)/) : [x]), n = Math.min(w.length, name.length > 24 ? 4 : name.length > 15 ? 3 : 2); let best = null;
+  const w = name.split(' ').flatMap(x => x.length > 11 && x.includes('-') ? x.split(/(?<=-)/) : [x]), n = Math.min(w.length, name.length > 24 ? 4 : name.length > 15 ? 3 : 2); let best = null;
   const walk = (i, left, acc) => { if (left === 1) { const l = [...acc, w.slice(i).join(' ')], m = Math.max(...l.map(x => x.length)); if (!best || m < best.m) best = { l, m }; return; } for (let k = i + 1; k <= w.length - left + 1; k++) walk(k, left - 1, [...acc, w.slice(i, k).join(' ')]); };
   walk(0, n, []); return best.l.map(x => x.replace(/- /g, '-'));
 }
