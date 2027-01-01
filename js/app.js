@@ -12,12 +12,13 @@ import { parseLink, ping, flush, fetchNext } from './core/sheet.js';
 import { html, $, parseNum, openSheet, closeSheet, toast, dateLong } from './ui/dom.js';
 import { blank, STEPS, applyAnswer, onboardingView, toProfile } from './ui/onboarding.js';
 import * as V from './ui/views.js';
-import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, dialAngle, ANGLE } from './ui/session.js';
+import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, ruleX, PX } from './ui/session.js';
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
+import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.6.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -35,7 +36,7 @@ function commit(next) {
 function theme() {
   const t = st.settings.theme, dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = dark ? '#25282a' : '#dcded9';
+  $('meta[name=theme-color]').content = dark ? '#0d0c0b' : '#f1ede4';
 }
 let lastKey = '';
 function render() {
@@ -44,9 +45,10 @@ function render() {
   if (loaded.broken && !st.profile && !ui.ob) { key = 'broken'; view = html`<main class="page"><div class="head"><h1>Sổ bị lỗi</h1></div><section class="lcd"><p>Dữ liệu trong máy không đọc được. {HLV} chưa xoá gì cả.</p></section><div class="stack" style="margin-top:14px"><button class="key hot" data-act="pick-file">Khôi phục từ tệp</button><button class="key" data-act="save-broken">Lưu phần bị lỗi ra tệp</button><button class="link mid red" data-act="ask-wipe">Xoá và bắt đầu lại</button></div></main>`; }
   else if (ui.ob || !st.profile) { ui.ob ||= { step: -1, d: blank(), pre: [], editing: false }; key = 'ob' + ui.ob.step; view = onboardingView(ui.ob, ui.ob.editing); }
   else if (st.hold) { key = 'hold'; view = V.holdView(st); }
-  else if (ui.view === 'session' && st.active) { key = 'sess' + st.active.cur; view = sessionView(st, now(), ui); }
+  else if (ui.view === 'session' && st.active) { view = sessionView(st, now(), ui); key = String(view).startsWith('<main class="sess over') ? 'over' : (String(view).startsWith('<main class="sess resting') ? 'rest' : 'sess') + st.active.cur; }
   else if (ui.view === 'done' && ui.done) { key = 'done'; view = V.doneView(st, ui.done.session, ui.done.looks, now(), ui, ui.done.records); }
   else if (ui.view === 'offer' && !st.active && (ui.today = X.prepare(st, now()))) { key = 'offer'; view = B.offerView(ui.today, E.preview(st, now()).day.name, ui); }
+  else if (ui.view === 'kho') { key = 'kho'; view = html`${V.khoView(ui.mus)}${V.tabs('plan')}`; }
   else {
     key = ui.tab;
     const body = ui.tab === 'plan' ? V.planView(st, now(), ui.planDay) : ui.tab === 'progress' ? V.progressView(st, now(), ui) : ui.tab === 'book' ? V.bookView(st, now(), ui)
@@ -54,10 +56,10 @@ function render() {
     view = html`${body}${V.tabs(ui.tab)}`;
   }
   const keep = key === lastKey ? [scrollY, $('.sess .lcd')?.scrollTop || 0, $('.sets')?.scrollLeft || 0] : [0, 0, 0];
-  const from = lastKey, ghost = F.leave(from, key), play = ui.play; ui.play = null;
-  app.innerHTML = String(view);
+  const from = lastKey, play = ui.play; ui.play = null;
+  app.innerHTML = String(view); fit();
   scrollTo(0, keep[0]); const l = $('.sess .lcd'); if (l) l.scrollTop = keep[1]; const c = $('.sets .cur'); if (c) c.parentNode.scrollLeft = Math.max(0, c.offsetLeft - 120);
-  if (from !== key) { F.arrive(from, key, ghost); if (key === 'today') { F.today(ui.weekUp); ui.weekUp = false; } if (key === 'progress') F.progress(); }
+  if (from !== key) { F.arrive(from, key); if (key === 'today') { F.today(ui.weekUp); ui.weekUp = false; } if (key === 'progress') F.progress(); }
   if (play) play();
   lastKey = key; ui.fresh = null;
 }
@@ -74,13 +76,10 @@ async function awake(on) {
 }
 function tick() {
   const n = $('#rest-n'), t = st.active?.timer; if (!n || !t) return;
-  const r = readTimer(t, now()); F.countdown(r); const on = segsOn(r), sess = $('.sess');
+  const r = readTimer(t, now()); F.countdown(r); if (r.done && beeped !== t.endAt) { beeped = t.endAt; if (r.over < 2) beep(); } const on = segsOn(r), sess = $('.sess');
+  if (r.done === sess.classList.contains('resting')) { if (!$('#sheet').open) render(); return; } // hết giờ thì lật sang trang "Vào set"
   n.textContent = r.done ? '+' + clock(r.over) : clock(r.left);
-  [...$('#rest-s').children].forEach((i, k) => i.classList.toggle('on', k < on));
-  if (sess.classList.contains('resting') === r.done) { // hết giờ: màu cam rời đồng hồ, sang phím ghi set
-    sess.classList.toggle('resting', !r.done); sess.classList.toggle('over', r.done); $('#rest-t').innerHTML = r.done ? '<i class="live"></i>Hết giờ nghỉ, vào set' : st.active.planned?.move ? 'Nghỉ chuyển bài' : 'Đang nghỉ';
-  }
-  if (r.done && beeped !== t.endAt) { beeped = t.endAt; if (r.over < 2) beep(); }
+  if (!r.done) [...$('#rest-s').children].forEach((i, k) => i.classList.toggle('on', k < on));
 }
 setInterval(tick, 250);
 
@@ -154,28 +153,27 @@ function setDraft(f, v) {
 }
 
 const openCheck = mode => { ui.ckMode = mode; const c = E.checkinToday(st, now()); ui.ck = { feel: c?.feel, sleep: c?.sleep, pains: c?.pains, short: !!c?.short }; openSheet(B.checkinSheet(ui.ck, mode)); };
-// ---- núm xoay: vẽ lại đúng núm đó, không dựng lại cả màn để ngón tay không bị tuột
+// ---- thước trượt: vẽ lại đúng thước đó, không dựng lại cả màn để ngón tay không bị tuột
 let knob = null;
 function paint(f) {
   const el = $(`[data-knob="${f}"]`), ex = EX[st.active.items[st.active.cur].ex], v = curDraft()[f]; if (!el) return;
-  el.style.setProperty('--a', dialAngle(v, dialStep(f, ex, st.settings.steps)) + 'deg'); el.firstElementChild.textContent = fmt(v); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', `${fmt(v)} ${el.lastElementChild.textContent}`);
+  el.style.setProperty('--x', ruleX(v, dialStep(f, ex, st.settings.steps)) + 'px'); el.firstElementChild.textContent = fmt(v); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', `${fmt(v)} ${el.lastElementChild.textContent}`);
 }
 function turn(f, n) { const ex = EX[st.active.items[st.active.cur].ex]; setDraft(f, curDraft()[f] + n * dialStep(f, ex, st.settings.steps)); paint(f); }
-const angleAt = (k, e) => { const x = e.clientX - k.x, y = e.clientY - k.y; return Math.hypot(x, y) < 12 ? null : Math.atan2(x, -y) * 180 / Math.PI; };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest?.('[data-knob]'); if (!el || knob) return;
-  const b = el.getBoundingClientRect(); knob = { el, id: e.pointerId, f: el.dataset.knob, x: b.x + b.width / 2, y: b.y + b.height / 2, sx: e.clientX, sy: e.clientY, sum: 0, moved: false }; knob.last = angleAt(knob, e); el.setPointerCapture(e.pointerId); el.classList.add('turn');
+  knob = { el, id: e.pointerId, f: el.dataset.knob, sx: e.clientX, last: e.clientX, sum: 0, moved: false }; el.setPointerCapture(e.pointerId); el.classList.add('turn');
 });
-document.addEventListener('pointermove', e => {
+document.addEventListener('pointermove', e => { // thước chạy theo ngón tay: kéo sang trái là số lớn hơn
   const k = knob; if (!k || e.pointerId !== k.id) return;
-  if (!k.moved && Math.hypot(e.clientX - k.sx, e.clientY - k.sy) < 7) return; k.moved = true;
-  const a = angleAt(k, e); if (a === null) return; if (k.last === null) { k.last = a; return; }
-  let d = a - k.last; if (d > 180) d -= 360; if (d < -180) d += 360; k.last = a; k.sum += d;
-  const n = Math.trunc(k.sum / ANGLE); if (n) { k.sum -= n * ANGLE; turn(k.f, n); }
+  if (!k.moved) { if (Math.abs(e.clientX - k.sx) < 7) return; k.moved = true; k.last = e.clientX; return; }
+  k.sum += k.last - e.clientX; k.last = e.clientX;
+  const n = Math.trunc(k.sum / PX); if (n) { k.sum -= n * PX; turn(k.f, n); }
 });
 const letGo = (e, tap) => { const k = knob; if (!k || e.pointerId !== k.id) return; knob = null; k.el.classList.remove('turn'); if (tap && !k.moved) ACT.type(k.f); };
 document.addEventListener('pointerup', e => letGo(e, true)); document.addEventListener('pointercancel', e => letGo(e, false));
-document.addEventListener('touchmove', e => { if (knob) e.preventDefault(); }, { passive: false }); // không để trang trôi khi đang xoay
+document.addEventListener('touchmove', e => { if (knob) e.preventDefault(); }, { passive: false }); // không để trang trôi khi đang kéo
+addEventListener('resize', fit); document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit);
 document.addEventListener('keydown', e => {
   const el = e.target.closest?.('[data-knob]'); if (!el) return; const n = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
   if (n) { e.preventDefault(); turn(el.dataset.knob, n); } else if (e.key === 'Enter') { e.preventDefault(); ACT.type(el.dataset.knob); }
@@ -244,18 +242,18 @@ const ACT = {
   typed: f => { const n = parseNum($('#typed').value); if (n === null) return toast('Sếp nhập số giúp {HLV}.'); closeSheet(); setDraft(f, n); render(); },
   log: v => {
     unlockAudio(); awake(true);
-    if (!(curDraft().kg > 0) && !noKg(EX[st.active.items[st.active.cur].ex])) return toast('Chọn tạ trước đã: xoay núm kg hoặc chạm vào số để gõ.');
+    if (!(curDraft().kg > 0) && !noKg(EX[st.active.items[st.active.cur].ex])) return toast('Chọn tạ trước đã: kéo thước kg hoặc chạm vào số để gõ.');
     const i = st.active.cur, d = curDraft(), k = ui.edit ?? st.active.items[i].sets.length, editing = ui.edit !== null;
     commit(E.logSet(st, i, { ...d, rir: +v }, now(), editing ? ui.edit : null)); const rec = editing ? null : E.newRecord(st, i, k);
     const it = st.active.items[i], set = it.sets[k];
     ui.draft = null; ui.edit = null; ui.extra = false; ui.fresh = `${i}:${k}`;
     ui.say = editing ? null : { i, ...afterSet(EX[it.ex], it, set, E.pencil(st, i), st.plan.guard) };
-    if (!editing) { const good = ui.say.tone === 'ok', ex = EX[it.ex]; ui.play = () => { F.stamp(good && !rec); if (rec) F.record(fmt(rec.from), fmt(rec.to), ex.load === 'db' ? 'kg mỗi tay' : 'kg'); }; }
+    if (!editing) { const ex = EX[it.ex]; ui.play = () => { F.stamp(); if (rec) F.record(fmt(rec.from), fmt(rec.to), ex.load === 'db' ? 'kg mỗi tay' : 'kg'); }; }
     render();
   },
   'edit-set': v => { const s = st.active.items[st.active.cur].sets[+v]; if (ui.edit === +v) { ui.edit = null; ui.draft = null; } else { ui.edit = +v; ui.draft = { kg: s.kg, reps: s.reps }; } render(); },
   'del-set': () => { commit(E.removeSet(st, st.active.cur, ui.edit)); refreshDraft(); render(); },
-  extra: () => { ui.extra = true; render(); },
+  extra: () => { closeSheet(); ui.extra = true; render(); },
   'more-rest': () => { commit(E.setActive(st, { timer: extendTimer(st.active.timer, 30, now()) })); render(); },
   'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
     const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
@@ -285,7 +283,7 @@ const ACT = {
     if (!had) { ui.view = null; ui.tab = 'today'; render(); return toast('Chưa có set nào nên {HLV} không ghi buổi này.'); }
     const session = n.sessions[n.sessions.length - 1]; syncNow();
     ui.weekUp = session.counted && !n.hold && E.preview(n, now())?.week > week;
-    ui.done = { session, looks: E.outlook(n, session, now()), records: E.sessionRecords(n, session) }; ui.play = () => F.done(V.party(session), big); ui.view = 'done'; render();
+    ui.done = { session, looks: E.outlook(n, session, now()), records: E.sessionRecords(n, session) }; ui.play = () => F.done(big); ui.view = 'done'; render();
   },
   // trong ngày
   water: v => { const d = E.dayKey(now()), w = st.days[d]?.water || 0; ui.play = () => F.water(w, st.days[d]?.water || 0); commit(E.addDaily(st, now(), 'water', +v)); render(); },
@@ -293,6 +291,7 @@ const ACT = {
   'save-steps': () => { const t = $('#typed').value.replace(/[\s.,]/g, ''), n = +t; if (!/^\d+$/.test(t) || n > 100000) return toast('Số này lạ quá, sếp xem lại nhé.'); closeSheet(); commit(E.setSteps(st, now(), n)); render(); },
   'ask-weight': () => { const w = E.currentWeight(st); openSheet(html`<h2>Hôm nay nặng bao nhiêu?</h2><input class="in big" id="typed" inputmode="decimal" autocomplete="off" aria-label="Cân nặng, kg" value="${w ? fmt(w) : ''}"><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-weight">Ghi</button></div>`); const i = $('#typed'); i.focus(); i.select(); },
   'save-weight': () => { const n = parseNum($('#typed').value); if (n === null || n < 30 || n > 250) return toast('Số này lạ quá, sếp xem lại nhé.'); closeSheet(); commit(E.addWeight(st, now(), n)); render(); },
+  kho: v => { ui.mus = v || ''; ui.view = 'kho'; render(); }, bai: v => openSheet(V.baiSheet(v)),
   'plan-day': v => { ui.planDay = v; render(); },
   ex: v => { ui.exOpen = v; openSheet(V.exSheet(st, v)); }, pt: v => { if ($('#sheet').open) openSheet(V.exSheet(st, ui.exOpen, +v)); }, 'all-ex': () => { ui.allEx = true; render(); }, wk: v => { ui.wk = +v; render(); }, 'all-sessions': () => { ui.all = true; render(); },
   'open-session': v => openSheet(V.sessionSheet(st.sessions.find(s => s.id === v))),

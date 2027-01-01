@@ -1,6 +1,6 @@
 import { html, dateLong, dateShort } from './dom.js';
 import { where, perWeek, isRound, CAPS, DOW } from '../core/round.js';
-import { EX, MUSCLES, SLOTS } from '../core/exercises.js';
+import { EX, EXERCISES, MUSCLES, SLOTS } from '../core/exercises.js';
 import { WEEKS, phaseAt, proteinRange, sessionMinutes, prescribe, PLACES } from '../core/plan.js';
 import { preview, nextRules, currentWeight, sessionProgress } from '../core/engine.js';
 import { reason, fmt, big, unitOf, sessionVerdict, weightAdvice, signAdvice, SIGNS } from '../core/coach.js';
@@ -8,7 +8,7 @@ import * as S from '../core/stats.js';
 import { restList, clock } from '../core/timer.js';
 import { DAY, dayKey, nextTarget } from '../core/progress.js';
 import { DOWS } from './onboarding.js';
-import { roshi } from './roshi.js';
+import { figure, thumb, hasArt, roshi, speed, ARROW } from './art.js';
 import { noKg, r5, pair } from './session.js';
 import { shareSwitches } from './buu.js';
 import { prepare, hasPrep } from '../core/exchange.js';
@@ -17,9 +17,11 @@ export const tabs = cur => html`<nav class="tabs"><div>${[['today', 'Hôm nay'],
 const dm = ms => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const dow = ms => dateLong(ms).split(',')[0];
 const aim = (ex, t) => html`<span class="n">${t.sets}×${t.reps}${t.hi > t.reps && ['first', 'base'].includes(t.code) ? `–${t.hi}` : ''}${ex.unit === 'sec' ? 's' : ''}${noKg(ex) || !t.kg ? '' : ` ${fmt(t.kg)}kg`}</span>`;
-const exRow = it => { const ex = EX[it.ex], sub = [ex.load === 'db' && 'mỗi tay', ex.side && 'mỗi bên'].filter(Boolean).join(', '); return html`<li><span class="grow">${ex.name}${sub ? html`<br><span class="soft small">${sub}</span>` : ''}</span>${aim(ex, it.target)}</li>`; };
+const exRow = (it, i) => { const ex = EX[it.ex], sub = [ex.load === 'db' && 'mỗi tay', ex.side && 'mỗi bên'].filter(Boolean).join(', '); return html`<li><button class="full" data-act="bai" data-v="${it.ex}">${thumb(it.ex, i + 1)}<span class="grow"><b>${ex.name}</b>${sub ? html`<br><span class="soft small">${sub}</span>` : ''}</span>${aim(ex, it.target)}</button></li>`; };
 const meter = (on, n) => html`<div class="meter" aria-hidden="true">${Array.from({ length: n }, (_, i) => html`<i class="${i < on ? 'on' : ''}"></i>`)}</div>`;
 
+// Trang bìa: Roshi trên nền cam, băng đen ghi tên buổi
+const cover = (who, l, rr, title, side, body) => html`<section class="lcd cover"><div class="art ${who}">${who === 'gong' ? speed() : ''}${roshi(who)}<div class="top2">${l}${rr}</div></div><div class="strip"><div class="big"><span data-fit="36,25">${title}</span></div>${side ? html`<div class="side2">${side}</div>` : ''}</div><div class="under">${body}</div></section>`;
 export function backupLine(st, now) {
   const n = st.sessions.filter(s => !st.lastBackup || s.startedAt > st.lastBackup).length;
   const days = st.lastBackup ? Math.floor((now - st.lastBackup) / DAY) : null;
@@ -48,9 +50,9 @@ export function holdView(st) {
 const sync = ui => html`<p class="sync" id="sync" role="status">${ui.syncText}</p>`;
 export function todayView(st, now, ui) {
   const bk = backupLine(st, now), linked = !!ui.link?.ready;
-  const head = html`<div class="head"><h1>${dow(now)}</h1><span class="n">${dm(now)}</span></div>${ui.update ? html`<button class="key hot" style="margin:0 0 14px" data-act="reload">Có bản app mới, bấm để cập nhật</button>` : ''}`;
+  const date = html`<span class="chip">${dow(now)}, ${dm(now)}</span>`, head = html`${ui.update ? html`<button class="key hot" style="margin:14px 0" data-act="reload">Có bản app mới, bấm để cập nhật</button>` : ''}`;
   const tail = html`${daily(st, now)}${sync(ui)}${bk.due ? html`<p class="small gap"><span class="soft">${bk.text}.</span> <button class="link" data-act="export">Sao lưu ngay</button></p>` : ''}`;
-  if (st.plan.blocked) return html`<main class="page">${head}<section class="lcd"><div class="big">Chưa tập tạ</div><p class="gap">${st.plan.why[0]}</p></section><button class="key" style="margin-top:14px" data-act="edit-profile">Bác sĩ cho tập rồi</button>${tail}</main>`;
+  if (st.plan.blocked) return html`<main class="page">${cover('gay', date, '', 'Chưa tập tạ', '', html`<p>${st.plan.why[0]}</p>`)}${head}<button class="key" style="margin-top:14px" data-act="edit-profile">Bác sĩ cho tập rồi</button>${tail}</main>`;
   const p = preview(st, now), round = isRound(st), stop = round ? nextRules(st, now).stop : null, isDay = round ? !stop && !p.wait : !st.profile.dows.length || st.profile.dows.includes(new Date(now).getDay()), last = st.sessions[st.sessions.length - 1];
   const doneToday = last && dayKey(last.startedAt) === dayKey(now) && last.counted, close = last && !doneToday && last.counted && now - last.endedAt < 36 * 3600e3;
   const pr = linked && hasPrep(st) && !doneToday ? prepare(st, now) : null, buu = pr?.src === 'buu'; if (buu) p.items = pr.items.map(({ slot, ex, ...t }) => ({ slot, ex, side: EX[ex].side, target: t }));
@@ -58,17 +60,16 @@ export function todayView(st, now, ui) {
   const title = doneToday ? 'Xong rồi' : !isDay ? 'Ngày nghỉ' : p.day.name;
   const note = doneToday ? `Hôm nay tập đủ rồi sếp. Kế tiếp là ${p.day.name}.` : stop ? `${stop} Kế tiếp là ${p.day.name}.` : p.wait ? `Vòng này chỉ còn Leg, mà đang sát ngày đá bóng. Nghỉ, ${DOW[(st.profile.ball + 2) % 7]} tập Leg.` : !isDay ? `Đi bộ 30 phút, nhịp vẫn nói chuyện được. ${p.day.name} để dành cho ngày tập tới.` : buu ? pr.note : p.first ? p.day.note : close ? 'Mới tập hôm qua. Còn mỏi thì dời sang mai, không mất gì cả.' : p.moved ? `Leg dời lại vì sát ngày đá bóng, hôm nay tập ${p.day.name} trước.` : round && p.phase.sets > 2 ? `Giữ hai set mỗi bài, còn dư ${p.phase.rir} rep. {HLV} duyệt bài nào thì bài đó mới lên ba set.` : p.phase.note;
   const from = p.week < WEEKS.length ? 0 : WEEKS.length + Math.floor((p.week - WEEKS.length) / 4) * 4, count = p.week < WEEKS.length ? WEEKS.length : 4;
-  return html`<main class="page ${rest ? '' : linked ? 'cta2' : 'cta'}">${head}
-    <section class="lcd"><div class="row soft"><span>Tuần ${p.week + 1}${p.week < WEEKS.length ? ` trên ${WEEKS.length}` : ''}, ${p.phase.name.toLowerCase()}</span><span>${rest ? '' : `${sessionMinutes(p.items)} phút`}</span></div>${buu ? html`<p class="soft" style="margin-top:2px">{HLV} đã xếp sẵn</p>` : linked && last ? html`<p class="soft" style="margin-top:2px">Bản tạm, app tự xếp</p>` : ''}
-      <div class="row" style="align-items:flex-end;margin-top:9px"><div class="big">${title}</div>${rest ? '' : html`<span class="n" style="font-size:24px">${plan} set</span>`}</div>
-      <div class="dots" aria-hidden="true">${Array.from({ length: count }, (_, k) => html`<i class="${from + k < p.week ? 'on' : from + k === p.week ? 'now' : ''}"></i>`)}</div><p>${note}</p>${st.easeLeft ? html`<p class="soft gap">Đang ở tuần tập nhẹ sau khi phải dừng.</p>` : ''}</section>
+  const weeks = html`<span class="chip">Tuần ${p.week + 1}${p.week < WEEKS.length ? `/${WEEKS.length}` : ''}, ${p.phase.name.toLowerCase()}</span>`;
+  const body = html`<div class="dots" aria-hidden="true">${Array.from({ length: count }, (_, k) => html`<i class="${from + k < p.week ? 'on' : from + k === p.week ? 'now' : ''}"></i>`)}</div>${buu ? html`<p class="soft">{HLV} đã xếp sẵn</p>` : linked && last ? html`<p class="soft">Bản tạm, app tự xếp</p>` : ''}<p>${note}</p>${st.easeLeft ? html`<p class="soft gap">Đang ở tuần tập nhẹ sau khi phải dừng.</p>` : ''}`;
+  return html`<main class="page ${rest ? '' : linked ? 'cta2' : 'cta'}">${cover(doneToday ? 'gong' : 'gay', date, weeks, title, rest ? '' : html`<b class="num">${plan}</b>set<br>${sessionMinutes(p.items)} phút`, body)}${head}
     <ul class="mod" style="margin-top:12px">${p.items.map(exRow)}</ul>
     ${rest ? html`<button class="key" style="margin-top:12px" data-act="${linked ? 'checkin-make' : 'checkin'}">Vẫn muốn tập ${p.day.name}</button>` : ''}
-    ${tail}</main>${rest ? '' : html`<div class="foot up"><div class="stack">${linked ? html`<button class="key hot" data-act="checkin-make">Tạo buổi tập hôm nay</button><button class="key" data-act="checkin">Tập theo giáo án sẵn</button>` : html`<button class="key hot" data-act="checkin">Vào tập</button>`}</div></div>`}`;
+    ${tail}</main>${rest ? '' : html`<div class="foot up"><div class="stack">${linked ? html`<button class="key" data-act="checkin">Tập theo giáo án sẵn</button><button class="main" data-act="checkin-make"><span data-fit="25,18">Tạo buổi tập hôm nay</span>${ARROW}</button>` : html`<button class="main" data-act="checkin"><span>Vào tập</span>${ARROW}</button>`}</div></div>`}`;
 }
 export function resumeView(st) {
   const a = st.active, p = sessionProgress(a);
-  return html`<main class="page"><div class="head"><h1>${a.name} đang dở</h1></div><section class="lcd"><div class="row soft"><span>${dateLong(a.startedAt)}</span><span>set</span></div><div class="n" style="font-size:76px;line-height:1.1;letter-spacing:-.08em">${p.did}/${p.planned}</div><div class="seg gap" aria-hidden="true">${Array.from({ length: p.planned }, (_, k) => html`<i class="${k < p.did ? 'did' : ''}"></i>`)}</div><p style="margin-top:14px">{HLV} giữ nguyên chỗ sếp dừng.</p></section><div class="stack" style="margin-top:14px"><button class="key hot" data-act="resume">Tập tiếp</button><button class="key" data-act="finish">Kết thúc buổi tập ở đây</button></div></main>`;
+  return html`<main class="page">${cover('nhin', html`<span class="chip">${dateLong(a.startedAt)}</span>`, '', `${a.name} đang dở`, '', html`<div class="row" style="align-items:flex-end;justify-content:flex-start;gap:12px;padding-top:16px"><span class="num" style="font-size:72px">${p.did}/${p.planned}</span><span>set</span></div><div class="seg gap" aria-hidden="true">${Array.from({ length: p.planned }, (_, k) => html`<i class="${k < p.did ? 'did' : ''}"></i>`)}</div><p style="margin-top:14px">{HLV} giữ nguyên chỗ sếp dừng.</p>`)}<div class="stack" style="margin-top:14px"><button class="main" data-act="resume"><span>Tập tiếp</span>${ARROW}</button><button class="key" data-act="finish">Kết thúc buổi tập ở đây</button></div></main>`;
 }
 
 export const signsSheet = sel => html`<h2>Dấu hiệu nào?</h2><p class="soft">Chọn hết những gì sếp đang thấy.</p><div class="stack">${SIGNS.map(s => html`<button class="key left" data-act="sign" data-v="${s.id}" aria-pressed="${sel.includes(s.id)}"><b>${s.text}</b></button>`)}</div>
@@ -83,7 +84,8 @@ export function planView(st, now, openDay) {
   return html`<main class="page"><div class="head"><h1>Giáo án</h1><span class="n">${n}/tuần</span></div>
     <section class="lcd"><p class="soft">${round ? `Tối đa ${n} buổi trong 7 ngày` : days}, ${PLACES[st.profile.place].label.toLowerCase()}</p>${st.plan.why.map(w => html`<p class="gap">${w}</p>`)}</section>
     <div class="keys" style="margin:16px 0 14px${round ? ';gap:6px;white-space:nowrap' : ''}">${st.plan.days.map(d => html`<button class="key" ${round ? html`style="padding:8px 2px"` : ''} data-act="plan-day" data-v="${d.key}" aria-pressed="${d.key === day.key}">${!round && n === 4 ? d.key : d.name}</button>`)}</div>
-    ${round ? html`<p class="soft" style="margin-bottom:10px">${w.first ? html`Buổi đầu: <b>${w.day.name}</b>, tập một lần. Rồi tới: ` : 'Vòng này còn: '}${w.left.map(k => st.plan.days.find(d => d.key === k).name).join(', ')}</p>` : n === 4 ? html`<p style="margin-bottom:10px"><b>${day.name}</b></p>` : ''}<ul class="mod">${day.slots.map(s => { const ex = EX[st.swaps[`${day.key}:${s.slot}`] || s.ex], r = round ? nextTarget({ ex, slot: s.slot, phase, sessions: st.sessions, profile: st.profile, guard: st.plan.guard, steps: st.settings.steps, now }) : prescribe(s.slot, phase, st.plan.guard); return html`<li><span class="grow">${ex.name}<br><span class="soft small">${MUSCLES[ex.muscle]}, ${restList(r) ? `nghỉ ${restList(r)} giây` : 'một set'}</span></span><span class="n">${r.sets}×${SLOTS[s.slot].lo ? `${SLOTS[s.slot].lo}–${SLOTS[s.slot].hi}` : ex.reps}${ex.unit === 'sec' ? 's' : ''}</span></li>`; })}</ul>
+    ${round ? html`<p class="soft" style="margin-bottom:10px">${w.first ? html`Buổi đầu: <b>${w.day.name}</b>, tập một lần. Rồi tới: ` : 'Vòng này còn: '}${w.left.map(k => st.plan.days.find(d => d.key === k).name).join(', ')}</p>` : n === 4 ? html`<p style="margin-bottom:10px"><b>${day.name}</b></p>` : ''}<ul class="mod">${day.slots.map((s, k) => { const ex = EX[st.swaps[`${day.key}:${s.slot}`] || s.ex], r = round ? nextTarget({ ex, slot: s.slot, phase, sessions: st.sessions, profile: st.profile, guard: st.plan.guard, steps: st.settings.steps, now }) : prescribe(s.slot, phase, st.plan.guard); return html`<li><button class="full" data-act="bai" data-v="${ex.id}">${thumb(ex.id, k + 1)}<span class="grow"><b>${ex.name}</b><br><span class="soft small">${MUSCLES[ex.muscle]}, ${restList(r) ? `nghỉ ${restList(r)} giây` : 'một set'}</span></span><span class="n">${r.sets}×${SLOTS[s.slot].lo ? `${SLOTS[s.slot].lo}–${SLOTS[s.slot].hi}` : ex.reps}${ex.unit === 'sec' ? 's' : ''}</span></button></li>`; })}</ul>
+    <button class="key gap" data-act="kho">Xem cả kho ${EXERCISES.length} bài</button>
     <h2>${week < WEEKS.length ? '12 tuần' : 'Bốn tuần này'}</h2><div class="mod weeks">${Array.from({ length: count }, (_, k) => { const i = from + k, p = phaseAt(i); return html`<div class="wk"><span class="n">${i + 1}</span><span>${p.name}<span class="soft small">, ${round && p.sets > 2 ? '2–3' : p.sets} set, chừa ${p.rir}</span></span><span class="p" role="img" aria-label="${i < week ? 'đã xong' : i === week ? 'tuần này' : 'sắp tới'}">${Array.from({ length: n }, (_, j) => html`<i class="${i < week || (i === week && j < into) ? 'on' : i === week && j === into ? 'now' : ''}"></i>`)}</span></div>`; })}</div>
     ${round ? html`<h2>Giờ nghỉ</h2><p>Chuyển sang bài lớn thì nghỉ 180 giây, bài nhỏ 120 giây, tính cả lúc đi lấy máy. Bài tập từng bên thì xong cả hai bên mới nghỉ. Nghỉ lâu hơn cũng không sao.</p>` : ''}<h2>Luật lên tạ</h2><p>${round ? 'Mỗi bài có khoảng rep. Mọi set chạm số rep cao mà còn dư đủ thì lần sau lên một nấc tạ và quay về số rep thấp. Chưa chạm thì giữ tạ, thêm một rep. Hụt hai lần liền thì giữ tạ và {HLV} xem lại. Lên ba set cũng phải chờ {HLV} duyệt.' : html`Đủ rep ở mọi set mà vẫn còn dư sức thì lần sau thêm một rep. Thêm đủ rồi mới lên một bậc tạ. Cạn sức hoặc hụt rep hai lần liền thì lùi.`}</p>
     ${st.profile.kidney === 'yes' || pr || st.profile.limits ? html`<h2>Giới hạn đang áp dụng</h2><ul class="mod">
@@ -136,17 +138,17 @@ export const sessionSheet = s => html`<h2>${s.name}</h2><p class="soft">${dateLo
   <ul class="mod gap">${s.items.map(i => { const ex = EX[i.ex]; return html`<li style="display:block"><b>${ex.name}</b>${i.from ? html` <span class="soft small">thay cho ${EX[i.from].name}</span>` : ''}${i.pain ? html` <span class="red small">có đau</span>` : ''}${i.sets.length ? html`<div style="display:flex;flex-wrap:wrap;gap:2px 16px">${i.sets.map(x => html`<span><span class="n">${pair(ex, x)}</span> <span class="soft small">dư ${r5(x.rir)}${x.rest ? `, nghỉ trước ${clock(x.rest)}` : ''}</span></span>`)}</div>` : html`<br><span class="soft small">bỏ qua</span>`}${i.note ? html`<p class="small">${i.note}</p>` : ''}</li>`; })}</ul>
   ${s.note ? html`<p class="gap">Ghi chú: ${s.note}</p>` : ''}<div class="stack"><button class="key" data-act="close">Đóng</button><button class="link" data-act="memo" data-v="${s.id}">${s.note ? 'Sửa ghi chú buổi' : 'Ghi chú buổi này'}</button><button class="link mid red" data-act="ask-del" data-v="${s.id}">Xoá buổi này</button></div>`;
 
-const ARROW = { load: 'Lên tạ', light: 'Lên tạ', rep: 'Thêm rep', hard: 'Hạ tạ', stuck: 'Hạ tạ', pain: 'Hạ tạ', easy: 'Tuần nhẹ', moresets: 'Thêm set', base: 'Giữ', flag: 'Giữ', missed: 'Giữ', hold: 'Giữ', settle: 'Giữ', cap: 'Đổi cách', limit: 'Giới hạn', gap: 'Nhẹ lại', ease: 'Nhẹ lại' };
-export const label = t => (['hard', 'stuck', 'pain'].includes(t.code) && t.from === t.kg) ? 'Giữ' : ARROW[t.code] || '';
+const MOVE = { load: 'Lên tạ', light: 'Lên tạ', rep: 'Thêm rep', hard: 'Hạ tạ', stuck: 'Hạ tạ', pain: 'Hạ tạ', easy: 'Tuần nhẹ', moresets: 'Thêm set', base: 'Giữ', flag: 'Giữ', missed: 'Giữ', hold: 'Giữ', settle: 'Giữ', cap: 'Đổi cách', limit: 'Giới hạn', gap: 'Nhẹ lại', ease: 'Nhẹ lại' };
+export const label = t => (['hard', 'stuck', 'pain'].includes(t.code) && t.from === t.kg) ? 'Giữ' : MOVE[t.code] || '';
 export const party = s => sessionVerdict(s).tone === 'ok' && s.counted && !s.halted;
 export function doneView(st, session, looks, now, ui, records = []) {
-  const ra = S.restAvg(session), v = sessionVerdict(session), bk = backupLine(st, now), vol = S.sessionVolume(session), cell = (n, t) => html`<div><div class="n" data-count="${n}" style="font-size:34px;line-height:1.1">${big(n)}</div><div class="soft">${t}</div></div>`;
-  return html`<main class="page cta"><div class="head"><h1>${session.name} đã ghi</h1><span class="n">${dm(session.startedAt)}</span></div>
-    <section class="lcd"><div class="row">${cell(S.sessionSets(session), 'set')}${cell(Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000)), 'phút')}${vol ? cell(Math.round(vol), 'kg') : ''}</div><div class="who say" style="margin-top:14px"><p style="align-self:center">${v.text}</p>${roshi(party(session) ? records.length ? 'lift' : 'thumb' : 'nod')}</div>${ra ? html`<p class="soft gap">Nghỉ giữa set trung bình ${clock(ra.real)}, đề ra ${clock(ra.plan)}.</p>` : ''}</section>${records.length ? html`<h2>Mốc tạ mới</h2><ul class="mod">${records.map(r => html`<li class="newrec"><b class="grow">${EX[r.ex].name}</b><span class="n">${fmt(r.from)} → ${fmt(r.to)}kg</span></li>`)}</ul>` : ''}${sync(ui)}
+  const ra = S.restAvg(session), v = sessionVerdict(session), bk = backupLine(st, now), vol = S.sessionVolume(session), cell = (n, t) => html`<div><div class="num" data-count="${n}">${big(n)}</div><div>${t}</div></div>`;
+  return html`<main class="page cta done"><section class="lcd cover"><div class="art gong">${speed()}${roshi(party(session) ? 'gong' : 'gay')}<div class="top2"><span class="chip">${session.name}, ${dm(session.startedAt)}</span></div></div><h1 class="big" data-fit="52,34">Xong buổi</h1><div class="under"><p class="bubble">${v.text}</p>
+      <div class="stats">${cell(S.sessionSets(session), 'set')}${cell(Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000)), 'phút')}${vol ? cell(Math.round(vol), 'kg') : ''}</div>${ra ? html`<p class="soft gap">Nghỉ giữa set trung bình ${clock(ra.real)}, đề ra ${clock(ra.plan)}.</p>` : ''}</div></section>${records.length ? html`<div class="marks"><h2>Mốc tạ mới</h2>${records.map(r => html`<div class="newrec"><b>${EX[r.ex].name}</b><span class="num">${fmt(r.from)} → ${fmt(r.to)}kg</span></div>`)}</div>` : ''}${sync(ui)}
     ${looks.length ? html`<h2>Lần tới {HLV} đổi gì</h2><ul class="mod">${looks.map(({ item, next }) => { const ex = EX[item.ex]; return html`<li class="cmp"><div class="row"><b>${ex.name}</b>${aim(ex, next)}</div><p class="soft small">${next.code === 'rep' && ex.unit === 'sec' ? 'Thêm giây' : label(next)}. ${reason(ex, next).replaceAll('Lần trước', 'Hôm nay').replace('Lần này', 'Lần tới')}</p></li>`; })}</ul>` : ''}
     <button class="key left" style="margin-top:16px" data-act="memo" data-v="${session.id}"><span><b>${session.note ? 'Sửa ghi chú buổi' : 'Ghi chú buổi này'}</b>${session.note ? html`<small>${session.note}</small>` : ''}</span></button>
     <p class="soft small" style="margin:16px 0 8px">${bk.text}.</p><button class="key" data-act="export">Sao lưu nhật ký</button></main>
-    <div class="foot"><div><button class="key hot" data-act="tab" data-v="today">Xong</button></div></div>`;
+    <div class="foot"><div><button class="main dark" data-act="tab" data-v="today"><span>Xong</span>${ARROW}</button></div></div>`;
 }
 
 export function bookView(st, now, ui) {
@@ -163,5 +165,16 @@ export function bookView(st, now, ui) {
     <h2>Hiển thị</h2><div class="keys">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, t]) => html`<button class="key" data-act="theme" data-v="${v}" aria-pressed="${st.settings.theme === v}">${t}</button>`)}</div>
     <div class="mod" style="margin-top:14px"><button class="sw" role="switch" data-act="fx" aria-checked="${st.settings.fx !== false}"><i></i><span>Hiệu ứng chuyển động<small>Tắt thì đỡ tốn pin hơn một chút</small></span></button><button class="sw" role="switch" data-act="sound" aria-checked="${st.settings.sound}"><i></i><span>Kêu khi hết giờ nghỉ<small>Chỉ kêu khi app đang mở. Khoá máy thì iPhone không cho kêu, mở lại giờ vẫn đúng.</small></span></button></div>
     <h2>Hồ sơ</h2><div class="stack"><button class="key" data-act="ask-coach">Huấn luyện viên: {HLV}</button><button class="key" data-act="edit-profile">Sửa câu trả lời</button><button class="link mid red" data-act="signs">Báo dấu hiệu lạ</button><button class="link mid red" data-act="ask-wipe">Xoá toàn bộ sổ trong máy này</button></div>
-    <p class="soft small" style="margin-top:24px">App chỉ là sổ tập, không phải bác sĩ. Bản ${ui.version}.</p><button class="link mid" data-act="check-update">Kiểm tra bản mới</button></main>`;
+    <p class="soft small" style="margin-top:24px">App chỉ là sổ tập, không phải bác sĩ. Bản ${ui.version}. Tranh bài tập của Everkinetic, giấy phép CC BY-SA 4.0, đã tách nền và đổi cỡ.</p><button class="link mid" data-act="check-update">Kiểm tra bản mới</button></main>`;
+}
+
+// ---- kho bài
+export const LOADS = { db: 'Hai tạ đơn', one: 'Một tạ đơn', mach: 'Máy hoặc cáp', bar: 'Thanh đòn', band: 'Dây kháng lực', body: 'Tay không' };
+export const baiSheet = id => { const ex = EX[id]; return html`<h2>${ex.name}</h2><p class="soft">${MUSCLES[ex.muscle]}${ex.also.length ? `, phụ ${ex.also.map(m => MUSCLES[m].toLowerCase()).join(' và ')}` : ''}. ${LOADS[ex.load]}${ex.side ? ', tập từng bên' : ''}.</p>${figure(id, 330, 240)}<p class="gap">${ex.cue}</p>${hasArt(id) ? '' : html`<p class="soft small gap">Bài này chưa có tranh đúng động tác nên chỉ có lời hướng dẫn.</p>`}<div class="stack"><button class="key" data-act="close">Đóng</button></div>`; };
+export function khoView(mus) {
+  const list = EXERCISES.filter(e => !mus || e.muscle === mus);
+  return html`<main class="page"><div class="head"><h1>Kho bài</h1><button class="link" data-act="tab" data-v="plan">Quay lại</button></div>
+    <div class="chips">${[['', 'Tất cả'], ...Object.entries(MUSCLES)].map(([k, t]) => html`<button class="key" data-act="kho" data-v="${k}" aria-pressed="${(mus || '') === k}">${t}</button>`)}</div>
+    <div class="cards">${list.map(e => html`<button class="card" data-act="bai" data-v="${e.id}"><u>${MUSCLES[e.muscle]}</u><span class="pic">${figure(e.id, 150, 118) || html`<span class="cue">${e.cue}</span>`}</span><b>${e.name}</b></button>`)}</div>
+    <p class="soft small" style="margin-top:18px">Tranh của Everkinetic, giấy phép CC BY-SA 4.0, đã tách nền và đổi cỡ.</p></main>`;
 }

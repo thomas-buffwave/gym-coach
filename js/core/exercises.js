@@ -1,4 +1,4 @@
-// Thư viện bài tập. Không ảnh: chỉ có lời nhắc kỹ thuật do Buu tự viết.
+// Thư viện bài tập. Lời nhắc kỹ thuật do Buu tự viết, tranh nằm ở ui/art.js.
 // load: db = tạ đơn mỗi tay · one = một quả tạ đơn · mach = máy/cáp · bar = thanh đòn · band = dây · body = thể trọng
 // gear: mọi dụng cụ phải có. avoid: vùng đang đau thì loại bài này.
 // start: tỉ lệ cân nặng cơ thể để ƯỚC LƯỢNG tạ buổi đầu (Buu tự chọn mức thấp, không phải số nghiên cứu).
@@ -15,7 +15,7 @@ export const EXERCISES = [
   E('bwlunge', 'Bodyweight Reverse Lunge', 'dui', ['mong'], 'body', [], 8, 0, ['knee'], 'Vịn tường nếu chao. Gối sau hạ gần chạm sàn.', { side: true }),
   // Gập hông
   E('rdl', 'Dumbbell Romanian Deadlift', 'dui_sau', ['mong', 'lung'], 'db', ['db'], 10, 0.12, ['back'], 'Đẩy hông ra sau, tạ trượt sát đùi, lưng phẳng. Không nín hơi.'),
-  E('legcurl', 'Machine Leg Curl', 'dui_sau', [], 'mach', ['machine'], 12, 0.2, [], 'Kéo gót về mông, hạ chậm trong ba giây.'),
+  E('legcurl', 'Seated Leg Curl', 'dui_sau', [], 'mach', ['machine'], 12, 0.2, [], 'Kéo gót về mông, hạ chậm trong ba giây.'),
   E('hipthrust', 'Barbell Hip Thrust', 'mong', ['dui_sau'], 'bar', ['barbell', 'bench'], 12, 0.3, ['back'], 'Cằm hơi cúi, đẩy hông tới khi thân người thẳng, không ưỡn lưng.'),
   E('dbbridge', 'Dumbbell Glute Bridge', 'mong', ['dui_sau'], 'one', ['db'], 12, 0.12, [], 'Đặt tạ lên hông, đẩy gót, giữ một nhịp ở trên.'),
   E('bridge', 'Bodyweight Glute Bridge', 'mong', ['dui_sau'], 'body', [], 12, 0, [], 'Đẩy gót, siết mông một nhịp ở trên rồi hạ chậm.'),
@@ -46,7 +46,7 @@ export const EXERCISES = [
   E('bandpushdown', 'Resistance Band Triceps Pushdown', 'tay_sau', [], 'band', ['band'], 12, 0, [], 'Móc dây trên cao, khuỷu ép sườn, duỗi xuống.'),
   // Bài riêng của vòng Push, Pull, Leg
   E('incmach', 'Machine Incline Chest Press', 'nguc', ['vai', 'tay_sau'], 'mach', ['machine'], 10, 0.2, ['shoulder'], 'Chỉnh ghế cho tay cầm ngang ngực trên, lưng dính ghế, đẩy đều.'),
-  E('fly', 'Machine or Cable Chest Fly', 'nguc', [], 'mach', ['machine'], 12, 0.12, ['shoulder'], 'Khuỷu hơi cong và giữ nguyên, ép hai tay về trước ngực, mở ra chậm.'),
+  E('fly', 'Machine Chest Fly', 'nguc', [], 'mach', ['machine'], 12, 0.12, ['shoulder'], 'Khuỷu hơi cong và giữ nguyên, ép hai tay về trước ngực, mở ra chậm.'),
   E('cablelat', 'Single-Arm Cable Lateral Raise', 'vai', [], 'mach', ['machine'], 12, 0.03, ['shoulder'], 'Cáp thấp, kéo chéo trước người, dẫn bằng khuỷu, dừng ngang vai.', { side: true }),
   E('ohtri', 'Cable Overhead Triceps Extension', 'tay_sau', [], 'mach', ['machine'], 12, 0.1, ['shoulder'], 'Quay lưng về cáp, khuỷu hướng tới trước, duỗi hết tay. Không ưỡn lưng.'),
   E('pulldown_close', 'Close-Grip Lat Pulldown', 'lung', ['tay_truoc'], 'mach', ['machine'], 10, 0.35, [], 'Tay cầm hẹp, kéo về ngực trên, khuỷu đi sát sườn.'),
@@ -56,7 +56,7 @@ export const EXERCISES = [
   E('revfly', 'Machine Reverse Fly', 'vai', ['lung'], 'mach', ['machine'], 12, 0.1, [], 'Ngực tựa đệm, tay gần thẳng, mở ra ngang vai, về chậm.'),
   E('hammer', 'Dumbbell Hammer Curl', 'tay_truoc', [], 'db', ['db'], 12, 0.06, [], 'Hai lòng bàn tay quay vào nhau, khuỷu sát sườn, hạ chậm.'),
   E('legext', 'Machine Leg Extension', 'dui', [], 'mach', ['machine'], 12, 0.2, ['knee'], 'Lưng dính ghế, duỗi chân lên, giữ một nhịp, hạ chậm ba giây.'),
-  E('calf', 'Machine Calf Raise', 'bap_chan', [], 'mach', ['machine'], 12, 0.3, [], 'Hạ gót hết tầm, nhón lên cao nhất, giữ một nhịp.'),
+  E('calf', 'Standing Machine Calf Raise', 'bap_chan', [], 'mach', ['machine'], 12, 0.3, [], 'Hạ gót hết tầm, nhón lên cao nhất, giữ một nhịp.'),
   E('bwcalf', 'Single-Leg Bodyweight Calf Raise', 'bap_chan', [], 'body', [], 12, 0, [], 'Vịn tường, đứng mũi chân trên bậc, hạ gót chậm rồi nhón cao.', { side: true }),
   // Thân giữa: chọn bài giữ thân ổn định, không gập bụng có tạ
   E('plank', 'Forearm Plank', 'bung', [], 'body', [], 20, 0, ['shoulder'], 'Siết mông, thở đều suốt bài. Lưng võng xuống là dừng.', { unit: 'sec' }),

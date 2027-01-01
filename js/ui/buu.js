@@ -42,7 +42,7 @@ export function offerView(t, name, ui) {
     ${buu ? html`<p class="soft" style="margin:16px 0 8px">${n ? `Đổi ${n} bài so với giáo án sẵn.` : 'Giống giáo án sẵn, không đổi gì.'}</p>` : html`<div class="gap"></div>`}
     <ul class="mod">${t.rows.map(row)}</ul>
     ${ui.link?.ready ? html`<div class="row gap"><button class="link" data-act="fetch-prep">Tải lại từ Sheet</button><button class="link" data-act="call-buu">Nhắn {HLV} đổi buổi này</button></div><p class="sync" role="status">${ui.prepText}</p>` : ''}</main>
-    <div class="foot"><div class="stack"><button class="key hot" data-act="take">Vào tập</button>${buu ? html`<button class="key" data-act="use-local">Tập theo giáo án sẵn</button>` : ''}</div></div>`;
+    <div class="foot"><div class="stack"><button class="main" data-act="take"><span>Vào tập</span></button>${buu ? html`<button class="key" data-act="use-local">Tập theo giáo án sẵn</button>` : ''}</div></div>`;
 }
 
 const sw = (on, k, t, sub) => html`<button class="sw" role="switch" data-act="share" data-v="${k}" aria-checked="${!!on}"><i></i><span>${t}<small>${sub}</small></span></button>`;
