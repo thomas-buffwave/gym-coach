@@ -17,5 +17,7 @@ let tt;
 export function toast(text, action) {
   const t = $('#toast');
   t.innerHTML = String(html`${text}${action ? html`<button data-act="${action.act}">${action.label}</button>` : ''}`);
+  if (sheet().open) try { t.popover = 'manual'; if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch { /* máy cũ thì hiện như thường */ } // bảng đang mở thì nhảy lên trên bảng
+  else { try { t.hidePopover(); } catch { /* chưa bật */ } t.removeAttribute('popover'); }
   t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), action ? 7000 : 3200);
 }

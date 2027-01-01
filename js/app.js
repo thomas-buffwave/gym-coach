@@ -1,5 +1,5 @@
 import * as E from './core/engine.js';
-import { EX } from './core/exercises.js';
+import { EX, setCustom } from './core/exercises.js';
 import { stepFor, round1, capKg } from './core/progress.js';
 import { readTimer, extendTimer, clock } from './core/timer.js';
 import { makeBackup, readFile, fileName, BackupError } from './core/backup.js';
@@ -12,17 +12,18 @@ import { parseLink, ping, flush, fetchNext } from './core/sheet.js';
 import { html, $, parseNum, openSheet, closeSheet, toast, dateLong } from './ui/dom.js';
 import { blank, STEPS, applyAnswer, onboardingView, toProfile } from './ui/onboarding.js';
 import * as V from './ui/views.js';
-import { sessionView, noKg, swapSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, ruleX, PX } from './ui/session.js';
+import { sessionView, noKg, swapSheet, pickSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, ruleX, PX } from './ui/session.js';
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.6.0';
+export const APP_VERSION = '2.7.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
 let st = loaded.state ? E.upgrade(loaded.state, Date.now()) : E.freshState(Date.now());
+setCustom(st.custom);
 const ui = { tab: 'today', view: null, ob: null, draft: null, edit: null, extra: false, say: null, fresh: null, signs: [], ex: null, pt: undefined, wk: undefined, all: false, planDay: null, done: null, pending: null, hasOld: !!store.old(), version: APP_VERSION,
   link: await store.loadLink(), sync: { busy: false, err: null, offline: false }, syncText: '', ck: null, ckMode: 'local', today: null, prepText: '', allEx: false, exOpen: null };
 const app = $('#app');
@@ -30,7 +31,7 @@ const now = () => Date.now();
 
 function commit(next) {
   st = { ...next, rev: Math.max(st.rev || 0, next.rev || 0) + 1 };
-  syncLine(); queueSync(4000);
+  setCustom(st.custom); syncLine(); queueSync(4000);
   store.save(st).catch(() => toast('Máy hết chỗ lưu. Sếp sao lưu ra tệp ngay nhé.', { act: 'export', label: 'Sao lưu' }));
 }
 function theme() {
@@ -152,6 +153,7 @@ function setDraft(f, v) {
   ui.draft = d;
 }
 
+const MUSCLE_TAB = () => ui.view === 'kho' && ui.mus !== 'own' ? ui.mus || null : null;
 const openCheck = mode => { ui.ckMode = mode; const c = E.checkinToday(st, now()); ui.ck = { feel: c?.feel, sleep: c?.sleep, pains: c?.pains, short: !!c?.short }; openSheet(B.checkinSheet(ui.ck, mode)); };
 // ---- thước trượt: vẽ lại đúng thước đó, không dựng lại cả màn để ngón tay không bị tuột
 let knob = null;
@@ -258,7 +260,20 @@ const ACT = {
   'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
     const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
     commit(E.setActive(st, { timer: null, readyAt: now(), cur: k })); if (k !== i) refreshDraft(); render(); },
-  swap: () => openSheet(swapSheet(st)),
+  swap: () => openSheet(swapSheet(st)), pick: () => openSheet(pickSheet(st)),
+  'do-add': v => { closeSheet(); commit(E.addItem(st, v, now())); refreshDraft(); render(); },
+  // thêm bài mới: then cho biết lưu xong thì đổi sang bài đó, thêm vào buổi, hay chỉ cất vào kho
+  'new-ex': v => { const cur = v && EX[st.active.items[st.active.cur].ex]; ui.form = { name: '', muscle: cur ? cur.muscle : MUSCLE_TAB(), load: 'mach', side: false, cue: '', then: v || '' }; openSheet(V.exForm(ui.form, false)); },
+  'edit-ex': v => { const c = st.custom.find(x => x.id === v); ui.form = { ...c, then: '' }; openSheet(V.exForm(ui.form, E.usedEx(st, v))); },
+  form: (v, el) => { ui.form[el.dataset.f] = v; el.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); },
+  'form-side': (v, el) => { ui.form.side = !ui.form.side; el.setAttribute('aria-checked', ui.form.side); },
+  'save-ex': () => {
+    const f = ui.form, name = $('#ex-name').value.trim(), low = name.toLowerCase(); if (!name) return toast('Sếp gõ tên bài đã nhé.'); if (!f.muscle) return toast('Sếp chọn nhóm cơ chính đã nhé.');
+    if (Object.values(EX).some(e => e.id !== f.id && !e.off && e.name.toLowerCase() === low)) return toast('Kho đã có bài tên này rồi.');
+    const r = E.saveCustom(st, { ...f, name, cue: $('#ex-cue').value }, now()); closeSheet(); commit(r.st);
+    if (f.then && st.active) { commit(f.then === 'swap' ? E.swapItem(st, st.active.cur, r.id, now(), false) : E.addItem(st, r.id, now())); refreshDraft(); }
+    render(); if (!f.then) toast(f.id ? 'Đã sửa bài.' : `Đã thêm ${name}. Lúc tập, chọn Đổi bài hoặc Thêm để dùng.`); },
+  'drop-ex': v => { const n = EX[v].name; closeSheet(); commit(E.dropCustom(st, v)); render(); toast(`Đã xoá ${n} khỏi kho.`); },
   'do-swap': v => { const forever = $('#forever').getAttribute('aria-checked') === 'true'; closeSheet(); commit(E.swapItem(st, st.active.cur, v, now(), forever)); refreshDraft(); render(); },
   note: () => openSheet(html`<h2>Ghi chú</h2><textarea class="in" id="note" placeholder="Ví dụ: ghế nấc 4, tay phải yếu hơn">${st.active.items[st.active.cur].note}</textarea><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-note">Lưu</button></div>`),
   'save-note': () => { const t = $('#note').value.trim().slice(0, 500); closeSheet(); commit(E.setNote(st, st.active.cur, t)); render(); },
@@ -307,7 +322,7 @@ const ACT = {
   fx: () => { commit({ ...st, settings: { ...st.settings, fx: st.settings.fx === false } }); render(); },
   sound: () => { commit({ ...st, settings: { ...st.settings, sound: !st.settings.sound } }); unlockAudio(); render(); },
   'ask-wipe': () => openSheet(html`<h2>Xoá toàn bộ sổ?</h2><p>Mất hết ${st.sessions.length} buổi tập, cân nặng và câu trả lời trong máy này. ${V.backupLine(st, now()).text}.</p><div class="stack"><button class="key hot" data-act="export">Sao lưu trước đã</button><button class="key stop" data-act="wipe">Xoá hết</button><button class="link mid" data-act="close">Thôi</button></div>`),
-  wipe: async () => { closeSheet(); await store.wipe(); loaded.broken = null; st = E.freshState(now()); Object.assign(ui, { link: null, prepText: '', ob: null, tab: 'today', view: null, done: null, hasOld: false }); render(); },
+  wipe: async () => { closeSheet(); await store.wipe(); loaded.broken = null; st = E.freshState(now()); setCustom([]); Object.assign(ui, { link: null, prepText: '', ob: null, tab: 'today', view: null, done: null, hasOld: false }); render(); },
   reload: () => { if (waiting) swap(); else location.reload(); },
   'check-update': async (_, el) => { el.disabled = true; el.textContent = 'Đang kiểm tra'; try { await reg0.update(); } catch { toast('Chưa kiểm tra được. Sếp xem lại mạng nhé.'); return render(); } if (reg0.installing || reg0.waiting) { shown = Date.now(); offer(); toast('Có bản mới, đang tải.'); } else toast(`Đang là bản mới nhất, ${ui.version}.`); render(); },
 };

@@ -1,5 +1,6 @@
 import { VERSION, upgrade } from './engine.js';
-import { known } from './safety.js';
+import { known as inBook } from './safety.js';
+import { cleanCustom } from './exercises.js';
 import { parseNext } from './exchange.js';
 
 const FORMAT = 'buu-coach-backup', PREFILL = 'buu-coach-prefill';
@@ -38,6 +39,8 @@ export function readFile(text) {
 }
 export function validate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.sessions) || !Array.isArray(s.weights)) bad('Tệp sao lưu thiếu nhật ký tập.');
+  s.custom = (Array.isArray(s.custom) ? s.custom : []).map(cleanCustom).filter(Boolean);
+  const own = new Set(s.custom.map(c => c.id)), known = id => own.has(id) || !/^x/.test(id) && inBook(id);
   for (const d of [...(s.plan?.days || []), ...(s.plan?.first ? [s.plan.first] : [])]) if (!d.slots?.every(x => known(x.ex))) bad('Giáo án trong tệp có bài mà app này không biết.');
   if (!Object.values(s.swaps || {}).every(known)) bad('Giáo án trong tệp có bài mà app này không biết.');
   const all = s.active ? [...s.sessions, s.active] : s.sessions;

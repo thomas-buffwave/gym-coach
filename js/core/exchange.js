@@ -1,5 +1,5 @@
 // Trao đổi với Buu, không phụ thuộc đường truyền: gói dữ liệu gửi đi, đọc buổi nhận về, xét, nhận, hoàn tác.
-import { EX, SLOTS } from './exercises.js';
+import { EX, SLOTS, isCustom } from './exercises.js';
 import { PHASE_NAME } from './plan.js';
 import { perWeek } from './round.js';
 import { dayKey, vnDay, vnTime, DAY } from './progress.js';
@@ -25,7 +25,7 @@ export function sessionPayload(st, s, share) {
     vol: Math.round(sessionVolume(s)), omitted: !!hidden, ...(share.pain && s.halted ? { halted: true } : {}), ...(share.pain && s.note ? { memo: s.note } : {}),
     items: s.items.map(i => {
       const ex = EX[i.ex], t = i.target;
-      return { slot: i.slot, ex: i.ex, name: ex.name, unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), code: code(t.code, share) },
+      return { slot: i.slot, ex: i.ex, name: ex.name, ...(ex.custom ? { custom: true, muscle: ex.muscle } : {}), ...(i.added ? { added: true } : {}), unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), code: code(t.code, share) },
         sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
     }),
   };
@@ -42,8 +42,11 @@ export function planPayload(st, share) {
   if (st.hold || !st.plan || st.plan.blocked) return { ...head, rules: null, omitted: !share.pain, ...(share.pain ? { locked: true } : {}) };
   const plain = { ...st, checkin: null }, mask = l => ({ ...l, code: code(l.code, share) });
   const rules = Object.fromEntries(BUCKETS.map(([d]) => { const r = nextRules(plain, last.startedAt + d * DAY); return [d, { ...r, stop: null, slots: r.slots.map(x => ({ ...x, target: mask(x.target), can: x.can.map(mask) })) }]; }));
+  // Một ô Sheet chứa tối đa 50.000 ký tự: nhiều bài tự thêm quá thì chỉ kê những bài đang nằm trong giáo án
+  if (JSON.stringify(rules).length > 42000) for (const r of Object.values(rules)) for (const x of r.slots) x.can = x.can.filter(c => !isCustom(c.ex) || c.ex === x.ex);
+  const custom = (st.custom || []).filter(c => !c.off).slice(-40).map(({ id, name, muscle, load, side, cue }) => ({ id, name, muscle, load, side, cue }));
   const hidden = !share.pain && (st.easeLeft || Object.values(rules).some(r => r.slots.some(x => x.can.some(c => c.code === 'an'))));
-  return { ...head, rules, omitted: !!hidden };
+  return { ...head, rules, ...(custom.length ? { custom } : {}), omitted: !!hidden };
 }
 export function checkPayload(c, share) { // câu hỏi thăm trước buổi, chỉ để phân tích về sau
   return { v: SCHEMA, id: c.id, day: vnDay(c.at), time: vnTime(c.at), after: c.after, rest: c.rest, feel: c.feel, sleep: c.sleep, ...(c.short ? { short: true } : {}), by: c.by, line: share.pain ? named(c.line || '') : '', omitted: !share.pain && !!c.pains?.length, ...(share.pain ? { pains: c.pains || [] } : {}) };

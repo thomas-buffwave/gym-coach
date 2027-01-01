@@ -1,4 +1,4 @@
-import { EX, SLOTS } from './exercises.js';
+import { EX, SLOTS, poolOf } from './exercises.js';
 import { restAfter } from './timer.js';
 
 export const PLACES = {
@@ -56,7 +56,7 @@ export function fits(ex, gear, pains = []) {
 }
 export function alternatives(slot, currentId, profile, avoid = []) {
   const gear = PLACES[profile.place].gear;
-  return SLOTS[slot].pool.filter(id => id !== currentId && fits(EX[id], gear, profile.pains) && !avoid.includes(id));
+  return poolOf(slot, currentId).filter(id => id !== currentId && fits(EX[id], gear, profile.pains) && !avoid.includes(id));
 }
 
 export function buildPlan(profile) {

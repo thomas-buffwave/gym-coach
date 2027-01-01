@@ -52,7 +52,7 @@ export function progress() {
 export function water(from, to) { // ô nước mới dâng lên từng ô
   const n = $('#water'), m = n?.closest('.mod').querySelectorAll('.meter i'); if (!go() || !n || to <= from) return;
   move(n, [{ transform: 'translateY(9px)', opacity: .2 }, { transform: 'none', opacity: 1 }], 240);
-  [...(m || [])].slice(Math.floor(from / 250), Math.floor(to / 250)).forEach((e, i) => move(e, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(2.1)', background: '#3b9fe0' }, { transform: 'none' }], 420, { delay: i * 90, fill: 'backwards' }));
+  [...(m || [])].slice(Math.floor(from / 250), Math.floor(to / 250)).forEach((e, i) => move(e, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(2.1)', background: '#ff4a12' }, { transform: 'none' }], 420, { delay: i * 90, fill: 'backwards' }));
 }
 export function done(show) { // số chạy từ 0 lên
   if (!go()) return; const t0 = performance.now(), l = [...document.querySelectorAll('[data-count]')].map(e => [e, +e.dataset.count]);

@@ -1,9 +1,9 @@
 import { html } from './dom.js';
-import { EX } from '../core/exercises.js';
-import { pencil, itemDone, sessionProgress, swapOptions, canUndo } from '../core/engine.js';
+import { EX, MUSCLES } from '../core/exercises.js';
+import { pencil, itemDone, sessionProgress, swapOptions, addOptions, canUndo } from '../core/engine.js';
 import { exposures, stepFor } from '../core/progress.js';
 import { reason, fmt, unitOf } from '../core/coach.js';
-import { figure, roshi, speed, pose, ARROW } from './art.js';
+import { title, roshi, speed, ARROW } from './art.js';
 import { readTimer, clock } from '../core/timer.js';
 
 export const noKg = ex => ex.load === 'body' || ex.load === 'band';
@@ -22,7 +22,7 @@ function dial(f, val, step, label, say, max) {
   return html`<div class="pan ${f}"><div class="knob" role="slider" tabindex="0" data-knob="${f}" aria-label="${say}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}" aria-valuetext="${fmt(val)} ${label}" style="--x:${ruleX(val, step)}px"><span class="num">${fmt(val)}</span><i class="rule" aria-hidden="true"></i><small>${label}</small></div>
     <button class="dn" data-act="dial" data-f="${f}" data-v="-1" aria-label="Bớt ${say}">−</button><button class="up" data-act="dial" data-f="${f}" data-v="1" aria-label="Thêm ${say}">+</button></div>`;
 }
-const band = ex => html`<div class="band"><div class="name" data-fit="27,18">${ex.name}</div></div>`;
+const band = ex => html`<div class="band"><h1 class="name">${ex.name}</h1><p>${ex.cue || 'Bài sếp tự thêm. Chạm vào tên bài để ghi cách tập.'}</p></div>`;
 const goal = (ex, t) => `${noKg(ex) ? '' : `${kgOr(t.kg)} kg × `}${t.reps}${ex.unit === 'sec' ? ' giây' : ''}`;
 
 export function sessionView(st, now, ui) {
@@ -42,11 +42,11 @@ export function sessionView(st, now, ui) {
   if (resting) { // đang nghỉ: cả màn là đồng hồ. Xong bài thì giới thiệu luôn bài kế
     const k = done ? anyI : i, nx = a.items[k], ne = EX[nx.ex], what = html`<div class="next"><b data-fit="22,16">${ne.name}</b><span>${done ? 'Bài kế' : `Kế tiếp: set ${cur + 1}`}, ${goal(ne, done ? nx.target : next)}${ne.load === 'db' ? ' mỗi tay' : ne.side ? ' mỗi bên' : ''}</span></div>`;
     if (r.done) return html`<main class="sess over">${speed()}${roshi('het')}${top}<div class="shout" aria-hidden="true"><span>Vào</span><span>set!</span></div><section class="lcd"><div class="row"><span id="rest-t">Hết giờ nghỉ</span><span class="n" id="rest-n" role="timer">+${clock(r.over)}</span></div>${what}</section><div class="act"><button class="main" data-act="end-rest"><span>Bắt đầu</span>${ARROW}</button></div></main>`;
-    return html`<main class="sess resting"><div class="tone"></div><div class="ahead">${pose(nx.ex, 170, 250)}</div>${roshi('nhin')}${top}<p class="bubble note" aria-live="polite">${note}</p>
-      <div class="big" id="rest-n" role="timer">${clock(r.left)}</div><section class="lcd"><div class="seg" id="rest-s" aria-hidden="true">${Array.from({ length: SEGS }, (_, k) => html`<i class="${k < segsOn(r) ? 'on' : ''}"></i>`)}</div><div class="row">${what}<button class="key mini" data-act="more">Thêm</button></div><p class="soft small" id="rest-t">${a.planned?.move ? 'Nghỉ chuyển bài' : done ? 'Xong bài này, đang nghỉ' : 'Đang nghỉ'}, chạm vào set để sửa</p>${mine}${sets}</section>
+    return html`<main class="sess resting"><div class="tone"></div>${roshi('nhin')}${top}<p class="bubble note" aria-live="polite">${note}</p>
+      <div class="clock"><div class="ahead">${title(ne.name, '', 44)}</div><div class="big" id="rest-n" role="timer">${clock(r.left)}</div></div><section class="lcd"><div class="seg" id="rest-s" aria-hidden="true">${Array.from({ length: SEGS }, (_, k) => html`<i class="${k < segsOn(r) ? 'on' : ''}"></i>`)}</div><div class="row">${what}<button class="key mini" data-act="more">Thêm</button></div><p class="soft small" id="rest-t">${a.planned?.move ? 'Nghỉ chuyển bài' : done ? 'Xong bài này, đang nghỉ' : 'Đang nghỉ'}, chạm vào set để sửa</p>${mine}${sets}</section>
       <div class="act"><button class="side" data-act="more-rest" aria-label="Nghỉ thêm 30 giây"><span>+30</span></button><button class="main" data-act="end-rest"><span>Vào set</span>${ARROW}</button></div></main>`;
   }
-  const hero = html`<button class="hero" data-act="more" aria-label="Xem cách tập ${ex.name}">${figure(it.ex, 330, 190) || html`<p class="bubble cue">${ex.cue}</p>`}</button>${top}${band(ex)}`;
+  const hero = html`<button class="hero" data-act="more" aria-label="Xem cách tập ${ex.name}"><div class="tone"></div>${title(ex.name)}</button>${top}${band(ex)}`;
   const status = done && !editing && !ui.extra ? 'Xong bài này' : ex.load === 'db' ? 'Kg tính mỗi tay' : ex.side ? 'Rep tính mỗi bên' : a.name;
   const lcd = html`<section class="lcd"><div class="row"><b class="aimnum">${cur >= 0 ? `Set ${cur + 1} trên ${rows}, ` : ''}${goal(ex, t)}</b><span class="soft small">${status}</span></div><p class="note" aria-live="polite">${note}</p>${mine}${sets}</section>`;
   const keys = html`<div class="keys">${it.closed ? '' : html`<button class="key" data-act="swap">Đổi bài</button>`}<button class="key" data-act="pain" ${it.pain ? html`aria-pressed="true"` : ''}>${it.pain ? 'Đã báo đau' : 'Bị đau'}</button><button class="key" data-act="more">Thêm</button></div>`;
@@ -64,17 +64,22 @@ export function sessionView(st, now, ui) {
 
 export const moreSheet = st => {
   const it = st.active.items[st.active.cur], ex = EX[it.ex], t = it.target;
-  return html`<h2>${ex.name}</h2>${figure(it.ex, 330, 220)}<p class="gap">${ex.cue}</p><p class="soft small gap">Dư ${t.rir} rep là RPE ${10 - t.rir}. Kéo ngang để đổi số, chạm vào số để gõ thẳng.</p>
-    <div class="stack"><button class="key left" data-act="note"><b>${it.note ? 'Sửa ghi chú' : 'Ghi chú'}</b></button>${it.closed ? '' : html`<button class="key left" data-act="swap"><b>Đổi bài</b></button><button class="key left" data-act="pain"><span><b>${it.pain ? 'Bỏ báo đau' : 'Bị đau bài này'}</b></span></button><button class="key left" data-act="skip"><b>${it.skipped ? 'Tập lại bài này' : 'Bỏ bài này hôm nay'}</b></button>`}${itemDone(it) && !it.closed && !it.skipped ? html`<button class="key left" data-act="extra"><b>Thêm một set bài này</b></button>` : ''}<button class="link mid" data-act="close">Đóng</button></div>`;
+  return html`<h2>${ex.name}</h2>${ex.cue ? html`<p>${ex.cue}</p>` : ''}<p class="soft small gap">Dư ${t.rir} rep là RPE ${10 - t.rir}. Kéo ngang để đổi số, chạm vào số để gõ thẳng.</p>
+    <div class="stack"><button class="key left" data-act="note"><b>${it.note ? 'Sửa ghi chú' : 'Ghi chú'}</b></button>${it.closed ? '' : html`<button class="key left" data-act="swap"><b>Đổi bài</b></button><button class="key left" data-act="pain"><span><b>${it.pain ? 'Bỏ báo đau' : 'Bị đau bài này'}</b></span></button><button class="key left" data-act="skip"><b>${it.skipped ? 'Tập lại bài này' : 'Bỏ bài này hôm nay'}</b></button>`}${itemDone(it) && !it.closed && !it.skipped ? html`<button class="key left" data-act="extra"><b>Thêm một set bài này</b></button>` : ''}${ex.custom ? html`<button class="key left" data-act="edit-ex" data-v="${ex.id}"><b>Sửa tên và cách tập</b></button>` : ''}<button class="key left" data-act="pick"><b>Thêm bài khác vào buổi</b></button><button class="link mid" data-act="close">Đóng</button></div>`;
 };
 export const listSheet = st => {
   const a = st.active, p = sessionProgress(a);
-  return html`<h2>${a.name}</h2><p class="soft">Đã xong ${p.did} trên ${p.planned} set.</p><div class="stack">${a.items.map((x, k) => html`<button class="key left" data-act="go" data-v="${k}" ${k === a.cur ? html`aria-current="true"` : ''}><span class="grow"><b>${EX[x.ex].name}</b></span><span class="n">${x.closed ? 'đã đổi' : x.skipped ? 'bỏ' : `${x.sets.length}/${x.target.sets}`}</span></button>`)}<button class="link mid" data-act="close">Đóng</button></div>`;
+  return html`<h2>${a.name}</h2><p class="soft">Đã xong ${p.did} trên ${p.planned} set.</p><div class="stack">${a.items.map((x, k) => html`<button class="key left" data-act="go" data-v="${k}" ${k === a.cur ? html`aria-current="true"` : ''}><span class="grow"><b>${EX[x.ex].name}</b></span><span class="n">${x.closed ? 'đã đổi' : x.skipped ? 'bỏ' : `${x.sets.length}/${x.target.sets}`}</span></button>`)}<button class="key" data-act="pick">Thêm bài khác vào buổi</button><button class="link mid" data-act="close">Đóng</button></div>`;
 };
 export const leaveSheet = st => html`<h2>Tạm ra khỏi buổi?</h2><div class="stack"><button class="key" data-act="pause">Lát tập tiếp</button>${canUndo(st) ? html`<button class="key" data-act="undo-coach">Đổi về giáo án sẵn</button>` : ''}<button class="key" data-act="finish">Kết thúc buổi tập ở đây</button><button class="link mid red" data-act="ask-cancel">Bỏ buổi này, không ghi</button><button class="link mid" data-act="close">Quay lại tập</button></div>`;
 const lastText = (st, id) => { const e = exposures(st.sessions, id)[0], s = e?.sets[e.sets.length - 1]; return s ? `Lần trước ${noKg(EX[id]) ? '' : `${fmt(s.kg)} kg × `}${s.reps}, dư ${r5(s.rir)}` : noKg(EX[id]) ? 'Chưa tập lần nào' : 'Chưa tập lần nào, sếp tự dò tạ'; };
 export const swapSheet = st => {
   const it = st.active.items[st.active.cur], ids = swapOptions(st, st.active.cur);
   return html`<h2>Máy bận? Đổi ${EX[it.ex].name}</h2>${ids.length ? html`<p class="soft">Cùng nhóm cơ và hợp chỗ tập của sếp.</p><div class="stack">${ids.map(id => html`<button class="key left" data-act="do-swap" data-v="${id}"><span><b>${EX[id].name}</b><small>${lastText(st, id)}</small></span></button>`)}</div>` : html`<p>Hết bài thay hợp dụng cụ rồi. Sếp bỏ bài này cũng được.</p>`}
-    <button class="sw gap" role="switch" data-act="toggle" aria-checked="false" id="forever"><i></i><span>Từ nay luôn dùng bài mới<small>Không bật thì chỉ đổi hôm nay</small></span></button><button class="link mid" data-act="close">Thôi</button>`;
+    <button class="sw gap" role="switch" data-act="toggle" aria-checked="false" id="forever"><i></i><span>Từ nay luôn dùng bài mới<small>Không bật thì chỉ đổi hôm nay</small></span></button><button class="key gap" data-act="new-ex" data-v="swap">Máy khác: thêm bài mới</button><button class="link mid" data-act="close">Thôi</button>`;
+};
+// Chọn bài thêm vào buổi: bài sếp tự thêm đứng đầu, rồi tới kho theo nhóm cơ
+export const pickSheet = st => {
+  const ids = addOptions(st), own = ids.filter(id => EX[id].custom), rest = ids.filter(id => !EX[id].custom), row = id => html`<button class="key left" data-act="do-add" data-v="${id}"><span><b>${EX[id].name}</b><small>${lastText(st, id)}</small></span></button>`;
+  return html`<h2>Thêm bài vào buổi</h2><div class="stack"><button class="key hot" data-act="new-ex" data-v="add">Thêm bài mới</button></div>${own.length ? html`<h3>Bài sếp tự thêm</h3><div class="stack">${own.map(row)}</div>` : ''}${Object.entries(MUSCLES).map(([m, t]) => { const l = rest.filter(id => EX[id].muscle === m); return l.length ? html`<h3>${t}</h3><div class="stack">${l.map(row)}</div>` : ''; })}<button class="link mid" data-act="close">Thôi</button>`;
 };

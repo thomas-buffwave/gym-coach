@@ -1,6 +1,6 @@
 // Luật an toàn cho buổi tập tới từ bên ngoài (Buu gửi). App và công cụ dòng lệnh của Buu dùng chung đúng tệp này.
 // rulesFor: từ sổ thật, tính ra trần cho từng bài. checkNext: so một buổi với các trần đó.
-import { EX, SLOTS } from './exercises.js';
+import { EX, SLOTS, poolOf } from './exercises.js';
 import { PLACES, fits, prescribe } from './plan.js';
 import { perWeek } from './round.js';
 import { nextTarget, exposures, stepFor, capKg, round1, repStep, repCap, hasKg, vnDay, daysBetween } from './progress.js';
@@ -34,7 +34,7 @@ export function rulesFor({ st, base, ctx, now }) {
     pos: st.position, day: base.day.key, name: base.day.name, week: base.week + 1, kind: base.phase.kind, phase: base.phase.name, today, lifts7: week, perWeek: n, stop,
     slots: base.items.map(it => ({
       slot: it.slot, label: SLOTS[it.slot].label, ex: it.ex, target: it.target,
-      can: [...new Set([it.ex, ...SLOTS[it.slot].pool])].filter(id => fits(EX[id], gear, ctx.profile.pains) && !avoid.includes(id)).map(id => {
+      can: [...new Set([it.ex, ...poolOf(it.slot)])].filter(id => fits(EX[id], gear, ctx.profile.pains) && !avoid.includes(id)).map(id => {
         const l = limitFor(EX[id], it.slot, ctx); // hôm nay báo mệt thì trần set và phần chừa lại cũng theo mức đã bớt
         return ctx.tired ? { ...l, kg: Math.min(l.kg, l.now), sets: Math.max(1, l.sets - 1), rir: Math.max(l.rir, Math.min(4, l.rir + 1)) } : l;
       }),

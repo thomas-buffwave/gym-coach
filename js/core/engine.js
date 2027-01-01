@@ -4,7 +4,7 @@ import { buildPlan, startPosition, alternatives, fits, pickExercise, phaseAt, PL
 import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY } from './progress.js';
 import { rulesFor, checkNext, latestSession, restDays } from './safety.js';
 import { where } from './round.js';
-import { SLOTS } from './exercises.js';
+import { SLOTS, EXERCISES, customs, cleanCustom } from './exercises.js';
 import { startTimer, restAfter, realRest } from './timer.js';
 import { COACH } from './name.js';
 
@@ -12,7 +12,7 @@ export const VERSION = 2; // 1: bản 1.0.0. 2: thêm checkin, prep, checks, gon
 export const freshState = now => ({
   v: VERSION, createdAt: now, profile: null, plan: null, position: 0, sessions: [], active: null,
   hold: null, easeLeft: 0, swaps: {}, weights: [], days: {},
-  checkin: null, prep: null, checks: [], gone: [],
+  checkin: null, prep: null, checks: [], gone: [], custom: [],
   settings: { steps: { db: 2, one: 2, mach: 5, bar: 5 }, theme: 'auto', sound: true, coach: { ...COACH } }, lastBackup: null,
 });
 
@@ -137,7 +137,8 @@ export function swapOptions(st, i) {
   const used = st.active.items.map(x => x.ex);
   const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])];
   return alternatives(it.slot, it.ex, { ...st.profile, pains }, st.profile.avoid).filter(id => !used.includes(id))
-    .sort((a, b) => (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).slice(0, 3); // máy bận thì bài khác dụng cụ lên trước
+    .sort((a, b) => (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).reduce((l, id) => EX[id].custom || l.filter(x => !EX[x].custom).length < 3 ? [...l, id] : l, []) // máy bận thì bài khác dụng cụ lên trước, bài sếp tự thêm thì luôn hiện
+    .sort((a, b) => !!EX[b].custom - !!EX[a].custom);
 }
 export function swapItem(st, i, exId, now, forever) {
   const a = st.active;
@@ -151,6 +152,30 @@ export function swapItem(st, i, exId, now, forever) {
   const cur = it.sets.length ? i + 1 : i;
   const swaps = forever ? { ...st.swaps, [`${a.dayKey}:${it.slot}`]: exId } : st.swaps;
   return { ...st, swaps, active: { ...a, items, cur } };
+}
+
+// Thêm một bài ngoài giáo án vào buổi đang tập, đứng ngay sau bài hiện tại
+export function addOptions(st) {
+  const used = st.active.items.map(x => x.ex), gear = PLACES[st.profile.place].gear, pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])], avoid = st.profile.avoid || [];
+  return [...customs(), ...EXERCISES].filter(e => !used.includes(e.id) && !avoid.includes(e.id) && fits(e, gear, pains)).map(e => e.id);
+}
+export function addItem(st, exId, now) {
+  const a = st.active, { phase } = where(st, a.startedAt), ex = EX[exId];
+  const fresh = { ...makeItem({ slot: ex.unit === 'sec' || ex.muscle === 'bung' && !ex.custom ? 'add_core' : 'add', ex: exId, ctx: ctxOf(st, phase, now) }), added: true };
+  if (a.tired) fresh.target = easier(fresh).target;
+  return { ...st, active: { ...a, items: [...a.items.slice(0, a.cur + 1), fresh, ...a.items.slice(a.cur + 1)], cur: a.cur + 1 } };
+}
+// Bài sếp tự thêm. Đã có set thì giữ nguyên dụng cụ và kiểu tính, không thì số cũ đổi nghĩa
+export const usedEx = (st, id) => [...st.sessions, ...(st.active ? [st.active] : [])].some(s => s.items.some(i => i.ex === id && i.sets.length));
+export function saveCustom(st, c, now) {
+  const old = (st.custom || []).find(x => x.id === c.id), x = cleanCustom({ ...c, id: old?.id || `x${now}`, ...(old && usedEx(st, old.id) ? { load: old.load, side: old.side } : {}) });
+  if (!x) throw new Error('Bài này còn thiếu tên, nhóm cơ hoặc dụng cụ.');
+  return { st: { ...st, custom: old ? st.custom.map(y => y.id === x.id ? x : y) : [...(st.custom || []), x] }, id: x.id };
+}
+// Xoá: chưa tập lần nào thì bỏ hẳn, tập rồi thì chỉ giấu khỏi kho để sổ cũ còn tên
+export function dropCustom(st, id) {
+  const keep = [...st.sessions, ...(st.active ? [st.active] : [])].some(s => s.items.some(i => i.ex === id || i.from === id)) || JSON.stringify(st.prep || '').includes(id);
+  return { ...st, swaps: Object.fromEntries(Object.entries(st.swaps).filter(([, v]) => v !== id)), custom: keep ? st.custom.map(x => x.id === id ? { ...x, off: true } : x) : st.custom.filter(x => x.id !== id) };
 }
 
 export const itemDone = it => it.skipped || it.closed || it.sets.length >= it.target.sets;

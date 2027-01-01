@@ -1,4 +1,4 @@
-// Thư viện bài tập. Lời nhắc kỹ thuật do Buu tự viết, tranh nằm ở ui/art.js.
+// Thư viện bài tập. Chỉ có chữ: lời nhắc kỹ thuật do Buu tự viết.
 // load: db = tạ đơn mỗi tay · one = một quả tạ đơn · mach = máy/cáp · bar = thanh đòn · band = dây · body = thể trọng
 // gear: mọi dụng cụ phải có. avoid: vùng đang đau thì loại bài này.
 // start: tỉ lệ cân nặng cơ thể để ƯỚC LƯỢNG tạ buổi đầu (Buu tự chọn mức thấp, không phải số nghiên cứu).
@@ -126,5 +126,30 @@ export const SLOTS = {
   k2_sa: R('Cơ xô', true, 12, 15, 90, ['sapull', 'bandpulldown', 'bandrow']),
   k2_rev: R('Vai sau', false, 12, 15, 60, ['revfly', 'facepull', 'pullapart']),
   k2_ham: R('Tay trước', false, 10, 15, 60, ['hammer', 'curl', 'bandcurl']),
+  // Bài sếp thêm ngay trong buổi, ngoài giáo án
+  add: R('Bài thêm', false, 10, 15, 90, [], { sets: 2 }),
+  add_core: { label: 'Bài thêm', main: false, pool: [], sets: 2, rest: 60 },
   core_twist: { label: 'Chống xoay', main: false, pool: ['pallof', 'bandpallof', 'sideplank', 'deadbug'] },
 };
+
+// ---- bài sếp tự thêm: cất trong sổ (st.custom), đăng ký vào EX để mọi chỗ khác dùng như bài thường
+export const LOADS = { mach: 'Máy hoặc cáp', db: 'Hai tạ đơn', one: 'Một tạ đơn', bar: 'Thanh đòn', body: 'Tay không', band: 'Dây kháng lực' };
+const GEAR = { db: ['db'], one: ['db'], mach: ['machine'], bar: ['barbell'], band: ['band'], body: [] };
+// App không biết động tác nên lọc rộng: đang đau khớp mà nhóm cơ này hay đè lên thì không gợi ý
+const SORE = { nguc: ['shoulder'], vai: ['shoulder'], tay_sau: ['shoulder'], lung: ['back', 'shoulder'], tay_truoc: ['wrist'], dui: ['knee', 'back'], dui_sau: ['back'], mong: ['knee', 'back'], bap_chan: ['knee'], bung: ['back'] };
+export const isCustom = id => /^x\d{10,16}$/.test(id);
+const line = (x, n) => String(x ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+export function cleanCustom(c) { // dữ liệu lạ thì trả về null
+  if (!c || typeof c !== 'object' || !isCustom(c.id) || !Object.hasOwn(MUSCLES, c.muscle) || !Object.hasOwn(LOADS, c.load)) return null;
+  const name = line(c.name, 48); return name ? { id: c.id, name, muscle: c.muscle, load: c.load, side: !!c.side, cue: line(c.cue, 200), ...(c.off ? { off: true } : {}) } : null;
+}
+export const customs = () => Object.values(EX).filter(e => e.custom && !e.off).sort((a, b) => a.id < b.id ? 1 : -1); // mới thêm đứng trước
+export function setCustom(list) {
+  for (const id of Object.keys(EX)) if (isCustom(id)) delete EX[id];
+  for (const c of (list || []).map(cleanCustom).filter(Boolean)) EX[c.id] = E(c.id, c.name, c.muscle, [], c.load, GEAR[c.load], 12, 0, SORE[c.muscle], c.cue, { side: c.side, custom: true, ...(c.off ? { off: true } : {}) });
+}
+// Các bài thay được cho một chỗ: bài có sẵn của chỗ đó, rồi bài sếp thêm cùng nhóm cơ
+export function poolOf(slot, ex = null) {
+  const base = SLOTS[slot].pool.length ? SLOTS[slot].pool : ex ? EXERCISES.filter(e => e.muscle === EX[ex].muscle).map(e => e.id) : [], m = EX[base[0] ?? ex]?.muscle;
+  return [...base, ...customs().filter(e => e.muscle === m).map(e => e.id)];
+}
