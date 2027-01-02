@@ -43,6 +43,8 @@ export function afterSet(ex, item, set, next, guard) {
   if (set.rir === 0) return { tone: 'warn', text: next.kg && next.kg < set.kg ? `Cạn sạch rồi. Set sau còn ${fmt(next.kg)} kg, và chừa lại sức nhé sếp.` : 'Cạn sạch rồi. Set sau dừng sớm hơn, đừng cố.' };
   if (guard && set.rir === 1) return { tone: 'warn', text: 'Hơi sát. {HLV} muốn sếp luôn chừa ít nhất 2 rep.' };
   if (itemDone(item)) return { tone: 'ok', text: pick(['Xong bài này. Gọn!', 'Đủ set rồi, qua bài kế.', 'Bài này đẹp. Đi tiếp thôi sếp.'], n + t.reps + item.ex.length) };
+  if (next.code === 'askUp') return { tone: 'ok', text: 'Nếu còn dư từ 6 rep thì sếp bấm + tăng một nấc. Dư 5 thì giữ nguyên.' };
+  if (next.code === 'askDown') return { tone: 'warn', text: 'Hơi nặng. Set sau sếp bấm − giảm một nấc nhé.' };
   if (next.code === 'up') return { tone: 'ok', text: `Còn dư nhiều nha. Set sau thử ${fmt(next.kg)} kg, dáng vẫn phải chuẩn.` };
   if (set.reps < t.reps - 1) return { tone: 'warn', text: `Hụt ${t.reps - set.reps} ${u}. Nghỉ cho đủ rồi làm tiếp, không vội.` };
   if (next.code === 'near') return { tone: 'warn', text: 'Nặng hơn {HLV} tính. Set sau thấy đuối thì dừng sớm.' };

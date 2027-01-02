@@ -18,7 +18,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -257,10 +257,13 @@ const ACT = {
   'edit-set': v => { const s = st.active.items[st.active.cur].sets[+v]; if (ui.edit === +v) { ui.edit = null; ui.draft = null; } else { ui.edit = +v; ui.draft = { kg: s.kg, reps: s.reps }; } render(); },
   'del-set': () => { commit(E.removeSet(st, st.active.cur, ui.edit)); refreshDraft(); render(); },
   extra: () => { closeSheet(); ui.extra = true; render(); },
+  warm: () => { unlockAudio(); awake(true); commit(E.warmDone(st, st.active.cur, now())); ui.say = { i: st.active.cur, text: E.warmNote(st, st.active.cur) }; render(); },
+  'probe-stop': () => { commit(E.probeStop(st, st.active.cur, now())); ui.say = { i: st.active.cur, text: 'Mức đó ghi vào set chính nhé sếp. Nghỉ 2 phút đã.' }; render(); },
+  'warm-off': () => { commit(E.warmOff(st, st.active.cur)); render(); },
   'more-rest': () => { commit(E.setActive(st, { timer: extendTimer(st.active.timer, 30, now()) })); render(); },
   'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
     const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
-    commit(E.setActive(st, { timer: null, readyAt: now(), cur: k })); if (k !== i) refreshDraft(); render(); },
+    commit(E.setActive(st, { timer: null, readyAt: l[i].warm > 0 && !l[i].sets.length && st.active.planned ? st.active.readyAt : now(), cur: k })); if (k !== i) refreshDraft(); render(); },
   swap: () => openSheet(swapSheet(st)), pick: v => { openSheet(pickSheet(st, v || EX[st.active.items[st.active.cur].ex].muscle)); $('#sheet .chips [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); },
   'do-add': v => { closeSheet(); commit(E.addItem(st, v, now())); refreshDraft(); render(); },
   // thêm bài mới: then cho biết lưu xong thì đổi sang bài đó, thêm vào buổi, hay chỉ cất vào kho

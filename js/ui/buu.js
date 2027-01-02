@@ -14,7 +14,7 @@ export function checkinSheet(c, mode) { // mode: 'make' tạo buổi hôm nay r�
     <h3>Đau khớp hay cơ chỗ nào?</h3><div class="two">${PAINS.map(([v, t]) => html`<button class="key" ${v === 'none' ? html`style="grid-column:1/-1"` : ''} data-act="ck" data-f="pains" data-v="${v}" aria-pressed="${!!c.pains && (v === 'none' ? !c.pains.length : c.pains.includes(v))}">${t}</button>`)}</div>
     <h3>Thời gian</h3><div class="keys">${[['', 'Thoải mái'], ['yes', 'Ít phút, chỉ bài chính']].map(([v, t]) => html`<button class="key" data-act="ck" data-f="short" data-v="${v}" aria-pressed="${!!c.short === !!v}">${t}</button>`)}</div>
     <div class="stack"><button class="key hot" data-act="${mode === 'make' ? 'make' : 'start'}" ${checkOk(c) ? '' : 'disabled'}>${mode === 'make' ? 'Xem buổi hôm nay' : 'Vào tập'}</button><button class="link mid red" data-act="signs">Đau hông lưng, tiểu ra máu, sốt, đau ngực</button></div>
-    ${mode === 'make' ? '' : html`<p class="soft small gap">Khởi động 8 phút trước: đi bộ nhanh hoặc đạp xe, rồi làm bài đầu với nửa số tạ một lượt.</p>`}<button class="link mid" data-act="close">Để sau</button>`;
+    ${mode === 'make' ? '' : html`<p class="soft small gap">Khởi động 8 phút trước: đi bộ nhanh hoặc đạp xe, bài có tạ đầu tiên app sẽ nhắc set nhẹ.</p>`}<button class="link mid" data-act="close">Để sau</button>`;
 }
 
 export const syncText = (link, n, sync, now) => {

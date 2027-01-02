@@ -1,7 +1,8 @@
 // Mọi thay đổi trạng thái của app đi qua đây. Không đụng tới giao diện hay bộ nhớ máy.
+import { warmOf, warmPlan, PROBE_REST } from './warm.js';
 import { EX } from './exercises.js';
 import { buildPlan, startPosition, alternatives, fits, pickExercise, phaseAt, PLACES } from './plan.js';
-import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY } from './progress.js';
+import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY, hasKg, stepFor, capKg } from './progress.js';
 import { rulesFor, checkNext, latestSession, restDays } from './safety.js';
 import { where } from './round.js';
 import { SLOTS, EXERCISES, customs, cleanCustom } from './exercises.js';
@@ -98,7 +99,11 @@ const editItem = (st, i, f) => ({ ...st, active: { ...st.active, items: st.activ
 export function pencil(st, i) {
   const it = st.active.items[i];
   if (!it.sets.length) return { kg: it.target.kg, reps: it.target.reps, code: 'same' };
-  const first = !exposures(st.sessions, it.ex).length;
+  const first = !exposures(st.sessions, it.ex).length, s0 = it.sets[0];
+  if (!it.target.kg && hasKg(EX[it.ex]) && it.sets.length === 1 && s0.rir) { // vừa dò tạ xong: chỉ gợi ý, sếp tự bấm đổi
+    const step = stepFor(EX[it.ex], st.settings.steps), roomy = s0.kg + step <= capKg(EX[it.ex], st.profile, step);
+    return { kg: s0.kg, reps: it.target.reps, code: s0.rir === 5 && roomy ? 'askUp' : s0.rir <= 2 && s0.kg > step ? 'askDown' : 'same' };
+  }
   return adjustNextSet({ ex: EX[it.ex], target: it.target, set: it.sets[it.sets.length - 1], steps: st.settings.steps, first, profile: st.profile });
 }
 
@@ -129,6 +134,14 @@ export function logSet(st, i, set, now, at = null) {
 export const removeSet = (st, i, k) => editItem(st, i, it => ({ ...it, sets: it.sets.filter((_, n) => n !== k) }));
 export const setNote = (st, i, note) => editItem(st, i, it => ({ ...it, note }));
 export const setPain = (st, i, pain) => editItem(st, i, it => ({ ...it, pain }));
+// Khởi động: xong một lượt thì đếm thêm và nghỉ, bỏ qua thì tắt hẳn cho bài này
+export function warmDone(st, i, now) {
+  const w = warmOf(st, i); if (!w) return st;
+  return setActive(editItem(st, i, it => ({ ...it, warm: w.k + 1 })), { timer: startTimer(now, w.now.rest) });
+}
+// Dò thấy vừa sức: thôi các lượt còn lại, nghỉ đủ 2 phút tính từ lượt vừa xong
+export const probeStop = (st, i, now) => { const t = st.active.timer, from = t ? t.startedAt : now; return setActive(editItem(st, i, it => ({ ...it, probed: it.warm || 0, warm: warmPlan(st, i).length })), { timer: { startedAt: from, endAt: from + PROBE_REST * 1000 } }); };
+export const warmOff = (st, i) => setActive(editItem(st, i, it => ({ ...it, warm: 'off' })), { timer: null });
 export const skipItem = (st, i, skipped) => editItem(st, i, it => ({ ...it, skipped }));
 export const setActive = (st, patch) => ({ ...st, active: { ...st.active, ...patch } });
 
@@ -192,7 +205,7 @@ export function finishSession(st, now) {
   const counted = ratio >= 0.5;
   const { timer, cur, readyAt, planned, ...rest } = a;
   const lastSet = Math.max(a.startedAt, ...a.items.flatMap(i => i.sets.map(s => s.at)));
-  const session = { ...rest, endedAt: now - lastSet > 3 * 3600e3 ? lastSet : now, counted }; // quên bấm kết thúc thì lấy giờ set cuối
+  const session = { ...rest, items: a.items.map(({ warm, probed, ...x }) => x), endedAt: now - lastSet > 3 * 3600e3 ? lastSet : now, counted }; // quên bấm kết thúc thì lấy giờ set cuối
   const sessions = a.items.some(i => i.sets.length) ? [...st.sessions, session] : st.sessions;
   return {
     ...st, sessions, active: null,
@@ -237,3 +250,5 @@ export function addWeight(st, now, kg) {
 }
 export const removeSession = (st, id) => ({ ...st, sessions: st.sessions.filter(s => s.id !== id), gone: [...(st.gone || []), id].slice(-200) });
 export const setMemo = (st, id, note) => ({ ...st, sessions: st.sessions.map(s => s.id === id ? { ...s, note } : s) });
+
+export const warmNote = (st, i) => { const l = warmPlan(st, i); return !l[0]?.probe ? 'Nóng khớp rồi đó. Thở đều nhé sếp.' : warmOf(st, i) ? 'Còn nhẹ thì tăng một nấc nữa. Vừa sức thì dừng dò.' : 'Dò xong rồi. Nghỉ 2 phút, lấy mức vừa sức nhất vào set chính.'; };
