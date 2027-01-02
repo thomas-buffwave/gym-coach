@@ -4,7 +4,7 @@ import { EX } from './exercises.js';
 import { buildPlan, startPosition, alternatives, fits, pickExercise, phaseAt, PLACES } from './plan.js';
 import { nextTarget, makeItem, adjustNextSet, exposures, dayKey, DAY, hasKg, stepFor, capKg } from './progress.js';
 import { rulesFor, checkNext, latestSession, restDays } from './safety.js';
-import { where } from './round.js';
+import { where, isRound, roundNo, comeback } from './round.js';
 import { SLOTS, EXERCISES, customs, cleanCustom } from './exercises.js';
 import { startTimer, restAfter, realRest } from './timer.js';
 import { COACH } from './name.js';
@@ -44,12 +44,12 @@ const isTired = c => !!c && (c.feel === 'tired' || c.sleep === 'short');
 const ctxOf = (st, phase, now) => {
   const c = checkinToday(st, now);
   return {
-    phase, sessions: st.sessions, profile: { ...st.profile, weight: currentWeight(st), pains: [...new Set([...st.profile.pains, ...(c?.pains || [])])] }, guard: st.plan.guard,
+    phase, sessions: st.sessions, profile: { ...st.profile, weight: currentWeight(st), pains: [...new Set([...st.profile.pains, ...(c?.pains || [])])] }, guard: st.plan.guard, ...(isRound(st) ? { back: comeback(st, now) } : {}),
     steps: st.settings.steps, now, ease: st.easeLeft > 0, tired: isTired(c),
   };
 };
 export const currentWeight = st => st.weights.length ? st.weights[st.weights.length - 1].kg : st.profile?.weight || null;
-const easier = it => ({ ...it, target: { ...it.target, sets: Math.max(1, it.target.sets - 1), rir: Math.max(it.target.rir, Math.min(4, it.target.rir + 1)), tired: true } });
+const easier = it => ({ ...it, target: { ...it.target, sets: Math.max(1, it.target.sets - (it.target.less ? 0 : 1)), rir: Math.max(it.target.rir, Math.min(4, it.target.rir + 1)), tired: true } });
 
 // Buổi kế theo giáo án trong máy, chưa tính buổi Buu gửi
 export function basePreview(st, now) {
@@ -81,11 +81,11 @@ export function startSession(st, now, { tired = false, plan = null } = {}) {
   let items = p.items;
   if (by === 'buu') {
     const bad = checkNext(nextRules(st, now), { items: plan.items }); if (bad.length) throw new Error(bad[0]); // xét lại lần cuối ngay lúc vào tập
-    items = plan.items.map(({ slot, ex, why, ...t }) => ({ slot, ex, name: EX[ex].name, side: EX[ex].side, target: { ...t, code: 'coach', why }, sets: [], note: '', pain: false, skipped: false }));
+    items = plan.items.map(({ slot, ex, why, ...t }) => ({ slot, ex, name: EX[ex].name, side: EX[ex].side, target: { ...t, code: 'coach', why, ...(p.items.find(x => x.slot === slot)?.target.less ? { less: 1 } : {}) }, sets: [], note: '', pain: false, skipped: false }));
   } else if (tired && !isTired(c)) items = items.map(easier);
   const check = c && { id: `r${now}`, at: now, after: latestSession(st.sessions)?.id || '', rest: restDays(st.sessions, now), feel: c.feel, sleep: c.sleep, pains: c.pains || [], short: !!c.short, by, line: plan?.line || '' };
   return { ...st, checks: check ? [...(st.checks || []), check].slice(-40) : st.checks, active: {
-    id: `s${now}`, startedAt: now, week: p.week, phase: p.phase.kind, dayKey: p.day.key, name: p.day.name, position: st.position, by,
+    id: `s${now}`, startedAt: now, week: p.week, phase: p.phase.kind, dayKey: p.day.key, ...(isRound(st) ? { round: roundNo(st, p.day) } : {}), name: p.day.name, position: st.position, by,
     eased: st.easeLeft > 0, tired: tired || isTired(c), items, cur: 0, timer: null, note: '',
   } };
 }

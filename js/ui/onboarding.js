@@ -44,7 +44,7 @@ const BODY = {
     ${d.clearance === 'limits' ? html`<label class="f">Bác sĩ dặn gì?<textarea class="in" data-ob="limits">${d.limits}</textarea></label>${field(d, 'maxKg', 'Tạ tối đa được nâng (kg), nếu có', 'Bỏ trống nếu không dặn', 'Tính tổng tạ hai tay. App sẽ không cho vượt số này.')}` : ''}`,
   days: d => html`<div class="keys">${[2, 3, 4].map(n => html`<button class="key" data-act="ob-set" data-f="days" data-v="${n}" aria-pressed="${d.days === n}">${n} buổi</button>`)}</div>
     <div class="stack gap">${choice(d, opt('days', 5, '5 buổi xoay vòng', 'Push 1, Pull 1, Leg, Push 2, Pull 2. Rảnh ngày nào tập ngày đó, cần phòng gym'))}</div>
-    <p class="soft small" style="margin-top:10px">Mới tập lại thì 3 buổi một tuần là đủ. Vòng 5 buổi cũng chỉ cho 3 buổi trong 7 ngày ở hai tuần đầu.</p>
+    <p class="soft small" style="margin-top:10px">Mới tập lại thì 3 buổi một tuần là đủ. Vòng 5 buổi cũng chỉ cho 3 buổi trong 7 ngày lúc mới làm quen lại.</p>
     ${d.days === 5 ? html`<p style="margin-top:20px">Có ngày nào cố định đá bóng hay chạy nhiều không?</p><div class="keys gap seven">${DOWS.map(([v, t]) => html`<button class="key" data-act="ob-set" data-f="ball" data-v="${v}" aria-pressed="${d.ball === v}">${t}</button>`)}</div><p class="soft small gap">Buổi chân sẽ tránh ngày đó, cả hôm trước và hôm sau. Không có thì bỏ trống.</p>` : ''}
     ${d.days && d.days !== 5 ? html`<p style="margin-top:20px">Vào những ngày nào?</p><div class="keys gap seven">${DOWS.map(([v, t]) => html`<button class="key" data-act="ob-set" data-f="dow" data-v="${v}" aria-pressed="${d.dows.includes(v)}">${t}</button>`)}</div>
     ${d.dows.length !== d.days ? html`<p class="red gap">Đang chọn ${d.dows.length} ngày, cần đúng ${d.days} ngày.</p>` : ''}` : ''}`,

@@ -20,7 +20,7 @@ export async function call(link, op, data = {}, { fetcher = globalThis.fetch.bin
     try { // text/plain để trình duyệt không phải hỏi trước (Apps Script không trả lời OPTIONS). Khoá nằm trong thân, không nằm trên địa chỉ.
       const r = await fetcher(link.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...data, op, key: link.key }), redirect: 'follow', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: stop.signal });
       text = await r.text();
-    } catch { throw stop.signal.aborted ? new SheetError('cham', 'Sheet trả lời quá chậm.') : new SheetError('mang', 'Chưa có mạng, hoặc không tới được Sheet.'); }
+    } catch { throw stop.signal.aborted ? new SheetError('cham', 'Sheet trả lời quá chậm.') : new SheetError('mang', globalThis.navigator?.onLine === false ? 'Chưa có mạng.' : 'Không tới được Sheet. Mạng vẫn có thì xem lại bước Triển khai: người có quyền truy cập phải là "Bất kỳ ai".'); }
     if (text.length > 100000) throw new SheetError('loi', 'Sheet trả về quá nhiều dữ liệu.');
     let o; try { o = JSON.parse(text); } catch { throw new SheetError('diachi', 'Địa chỉ này không trả lời như script của app. Xem lại bước Deploy.'); }
     if (o?.ok === true) return o;

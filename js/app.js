@@ -8,6 +8,7 @@ import { afterSet, fmt, big } from './core/coach.js';
 import * as X from './core/exchange.js';
 import { setCoach, coach, named, cleanName, cleanBot, botOk, COACH } from './core/name.js';
 import { latestSession } from './core/safety.js';
+import { isRound, rounds } from './core/round.js';
 import { parseLink, ping, flush, fetchNext } from './core/sheet.js';
 import { html, $, parseNum, openSheet, closeSheet, toast, dateLong } from './ui/dom.js';
 import { blank, STEPS, applyAnswer, onboardingView, toProfile } from './ui/onboarding.js';
@@ -18,7 +19,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.11.0';
+export const APP_VERSION = '2.12.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -233,7 +234,7 @@ const ACT = {
   signs: () => { ui.signs = []; openSheet(V.signsSheet([])); },
   sign: v => { ui.signs = ui.signs.includes(v) ? ui.signs.filter(x => x !== v) : [...ui.signs, v]; openSheet(V.signsSheet(ui.signs)); },
   halt: () => { closeSheet(); commit(E.halt(st, ui.signs, now())); ui.view = null; awake(false); render(); },
-  unhold: () => openSheet(html`<h2>Bác sĩ đã xem rồi chứ?</h2><p>Phải là bác sĩ nói cho tập lại, không phải thấy đỡ thì tập. Tuần đầu quay lại {HLV} xếp nhẹ.</p><div class="stack"><button class="key hot" data-act="do-unhold">Đúng, bác sĩ cho tập lại</button><button class="link mid" data-act="close">Chưa</button></div>`),
+  unhold: () => openSheet(html`<h2>Bác sĩ đã xem rồi chứ?</h2><p>Phải là bác sĩ nói cho tập lại, không phải thấy đỡ thì tập. Những buổi đầu quay lại {HLV} xếp nhẹ.</p><div class="stack"><button class="key hot" data-act="do-unhold">Đúng, bác sĩ cho tập lại</button><button class="link mid" data-act="close">Chưa</button></div>`),
   'do-unhold': () => { closeSheet(); commit(E.clearHold(st)); ui.tab = 'today'; render(); },
   // trong buổi
   leave: () => openSheet(leaveSheet(st)), more: () => openSheet(moreSheet(st)), list: () => openSheet(listSheet(st)),
@@ -299,10 +300,10 @@ const ACT = {
   finish: () => {
     closeSheet(); awake(false);
     const had = st.active.items.some(i => i.sets.length);
-    const week = E.preview(st, now())?.week, n = E.finishSession(st, now()); commit(n); refreshDraft();
+    const turn = s => s.plan && !s.plan.blocked && isRound(s) ? rounds(s).filter(r => r.n && !r.left.length).length : E.preview(s, now())?.week, week = turn(st), n = E.finishSession(st, now()); commit(n); refreshDraft();
     if (!had) { ui.view = null; ui.tab = 'today'; render(); return toast('Chưa có set nào nên {HLV} không ghi buổi này.'); }
     const session = n.sessions[n.sessions.length - 1]; syncNow();
-    ui.weekUp = session.counted && !n.hold && E.preview(n, now())?.week > week;
+    ui.weekUp = session.counted && !n.hold && turn(n) > week;
     ui.done = { session, looks: E.outlook(n, session, now()), records: E.sessionRecords(n, session) }; ui.play = () => F.done(big); ui.view = 'done'; render();
   },
   // trong ngày

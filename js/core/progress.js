@@ -48,36 +48,50 @@ export function repCap(ex, kg, step) {
   return ex.reps + (step / kg > 0.1 ? 4 : 2); // bậc tạ nhảy hơn 10% thì phải dư rep nhiều hơn mới lên
 }
 
+// Sau quãng nghỉ, lần đầu gặp lại từng bài thì giảm: 8–14 ngày còn 90%, 15–28 ngày còn 80%, trên 28 ngày còn 70%.
+// Đi lại từ đầu sổ để biết mỗi lần tập là lần giảm, lần bắc cầu 90% hay lần thường. all: các lần tập bài này, mới nhất đứng đầu
+const weak = (e, ex) => e.sets.some(s => s.rir < 2 || s.reps < e.target.reps - repStep(ex));
+function comeTags(all, back, ex) {
+  const worst = (a, b) => Math.max(0, ...back.breaks.filter(x => x.before >= a && x.before < b).map(x => x.g)), pct = g => g > 28 ? .7 : g > 14 ? .8 : g >= 8 ? .9 : 0;
+  const tags = []; let old = 0;
+  for (let k = all.length - 1; k >= 0; k--) {
+    const g = k + 1 < all.length ? worst(all[k + 1].at, all[k].at) : 0, cut = pct(g), ramp = !cut && tags[k + 1]?.cut === .8 && !weak(all[k], ex);
+    if (cut === .7) old = Math.max(...all[k + 1].sets.map(s => s.kg));
+    tags[k] = { cut, ramp, temp: (cut > .7 || ramp) && !weak(all[k], ex) }; // temp: số tạm, không dùng để xét lên tạ
+  }
+  const g = worst(all[0].at, Infinity); return { tags, old, g, pct: pct(g) };
+}
 // Trái tim của app: mục tiêu buổi tới cho một bài.
-export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false }) {
+export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false, back = null }) { // back: kết quả của comeback(), chỉ giáo án xoay vòng mới có
   const base = prescribe(slot, phase, guard);
   if (SLOTS[slot].lo && base.sets > 2 && !okSets(sessions, ex.id, base.sets)) { base.sets = 2; delete base.rests; } // lên ba set phải chờ huấn luyện viên duyệt
   const step = stepFor(ex, steps), { lo, hi } = SLOTS[slot], r0 = lo || ex.reps; // có lo thì chỗ này tập theo khoảng rep lo–hi
   const range = hi ? { hi } : {}; const pace = { ...(base.rests ? { rests: base.rests } : {}), ...(base.move ? { move: base.move } : {}) };
   const light = phase.kind === 'easy' || ease;
-  const sets = light ? Math.min(2, base.sets) : base.sets;
-  const rir = light ? Math.max(4, base.rir) : base.rir;
-  const all = exposures(sessions, ex.id);
+  const all = exposures(sessions, ex.id), B = back && all.length ? comeTags(all, back, ex) : null, fewer = !!back && !B?.pct && back.g >= 5 && back.g < 15; // bài chưa có số cũng bớt set như các bài khác
+  const sets = Math.max(1, (ease || (light && !phase.less) || (B?.pct && B.pct < .9) ? Math.min(2, base.sets) : base.sets) - (phase.less || fewer || B?.pct === .9 ? 1 : 0)), cutSet = phase.less || fewer || B?.pct ? { less: 1 } : {};
+  const rir = light || B?.pct === .7 ? Math.max(4, base.rir) : B?.pct === .8 ? Math.max(3, base.rir) : base.rir;
   const cap = capKg(ex, profile, step);
   const done = (kg, reps, code, extra = {}) => kg > cap
-    ? { kg: cap, reps: r0, sets, rir, rest: base.rest, ...pace, ...range, ...extra, code: 'limit' }
-    : { kg, reps, sets, rir, rest: base.rest, ...pace, ...range, code, ...extra };
+    ? { kg: cap, reps: r0, sets, rir, rest: base.rest, ...pace, ...range, ...cutSet, ...extra, code: 'limit' }
+    : { kg, reps, sets, rir, rest: base.rest, ...pace, ...range, ...cutSet, code, ...extra };
 
   if (!all.length) return done(lo ? 0 : startKg(ex, profile, steps), r0, 'first', { rir: Math.max(rir, 3) }); // bài mới thì luôn chừa ít nhất 3 rep
 
-  const full = all.filter(e => e.kind !== 'easy'); // tuần nhẹ không dùng để xét lên tạ
+  const full = all.filter((e, k) => e.kind !== 'easy' && !B?.tags[k].temp); // đợt nhẹ và lần tập tạm sau nghỉ dài không dùng để xét lên tạ
   const last = full[0] || all[0];
   const kg = last.sets[last.sets.length - 1].kg;
   const at = last.sets.filter(s => s.kg === kg);
   const reps = lo ? Math.min(hi, Math.max(lo, last.target.reps)) : last.target.reps;
   const low = f => step ? Math.min(floorTo(kg * f, step), Math.max(step, round1(kg - step))) : 0;
 
-  if (all[0].pain) return done(low(0.8), r0, 'pain', { from: kg });
+  if (all[0].pain) return done(low(Math.min(.8, B?.pct || 1)), r0, 'pain', { from: kg });
 
   const gap = Math.floor((now - all[0].at) / DAY);
-  if (ease) return done(low(0.8), r0, 'ease', { from: kg });
-  if (gap >= 28) return done(low(0.8), r0, 'gap', { from: kg, gap, sets: 2, rir: 4 });
-  if (gap >= 14) return done(low(0.9), r0, 'gap', { from: kg, gap });
+  if (ease) return done(low(Math.min(.8, B?.pct || 1)), r0, 'ease', { from: kg });
+  if (B?.pct) return done(low(phase.kind === 'easy' ? Math.min(.9, B.pct) : B.pct), r0, 'gap', { from: kg, gap: B.g, pct: B.pct });
+  if (!back && gap >= 28) return done(low(0.8), r0, 'gap', { from: kg, gap, sets: 2, rir: 4 });
+  if (!back && gap >= 14) return done(low(0.9), r0, 'gap', { from: kg, gap });
   if (phase.kind === 'easy') return done(low(0.9), r0, 'easy', { from: kg });
 
   if (all[0].kind === 'easy' && all[0].sets.some(s => s.rir === 0)) return done(low(0.9), r0, 'hard', { from: kg });
@@ -91,19 +105,24 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
   };
 
   if (hardest === 0 || spare <= wanted - 2) return done(low(0.9), Math.min(reps, r0), 'hard', { from: kg });
+  const was = B?.tags[0];
+  if (was?.temp && was.cut === .8) return done(Math.max(low(.9), all[0].sets[all[0].sets.length - 1].kg), r0, 'back', { pct: .9, from: kg }); // 80% rồi 90% rồi mới về mức cũ
   if (lo && (phase.kind === 'intro' || last.first)) return done(kg, reps, 'base'); // hai tuần đầu và buổi làm quen chỉ lấy số nền
   if (missed(last)) {
     if (lo && full[1] && missed(full[1])) return done(kg, reps, 'flag'); // giữ tạ, báo huấn luyện viên
     return full[1] && missed(full[1])
       ? done(low(0.9), r0, 'stuck', { from: kg }) : done(kg, reps, 'missed');
   }
-  if (at.length < Math.min(2, last.target.sets)) return done(kg, reps, 'settle');
+  if (fewer) return done(kg, reps, 'gap', { gap: back.g, pct: 1 }); // nghỉ 5–7 ngày: giữ tạ, bớt một set
+  if (B && (was.temp || gap > 21)) return done(kg, reps, 'back', was.temp ? {} : { gap }); // về mức trước khi nghỉ, hoặc riêng bài này lâu chưa gặp: chưa tăng
+  if (at.length < Math.min(2, last.target.sets, sets)) return done(kg, reps, 'settle');
   const met = at.every(s => s.reps >= reps) && spare >= wanted - 0.5;
   if (!met) return done(kg, reps, 'hold');
   if (guard && sets > last.target.sets) return done(kg, reps, 'moresets');
 
   if (lo) {
     const least = Math.min(...at.map(s => s.reps)), up = Math.min(hi, Math.max(reps, least) + 1);
+    if (B?.old > kg && step && least >= hi && hardest >= 4) return done(Math.min(B.old, Math.max(round1(kg + step), floorTo(kg * 1.1, step))), lo, 'load', { from: kg }); // làm quen lại xong, lấy lại mức cũ: tối đa 10% mỗi lần
     if (least >= hi && hardest >= wanted) return step ? done(round1(kg + step), lo, 'load', { from: kg }) : done(0, hi, 'cap');
     return up > reps ? done(kg, up, 'rep', { fromReps: reps }) : done(kg, reps, 'hold');
   }
@@ -121,8 +140,8 @@ export function adjustNextSet({ ex, target, set, steps, first, profile }) {
   return { kg: set.kg, reps: target.reps, code: set.rir < target.rir - 1 ? 'near' : 'same' };
 }
 
-// Huấn luyện viên đã cho bài này lên ba set chưa: nhìn buổi gần nhất của bài, bỏ tuần nhẹ và hôm mệt
-const okSets = (sessions, id, n) => exposures(sessions, id).find(e => e.kind !== 'easy' && !e.target.tired)?.target.sets >= n;
+// Huấn luyện viên đã cho bài này lên ba set chưa: nhìn buổi gần nhất của bài, bỏ đợt nhẹ, hôm mệt và lúc mới nghỉ dài về
+const okSets = (sessions, id, n) => exposures(sessions, id).find(e => e.kind !== 'easy' && !e.target.tired && !e.target.less)?.target.sets >= n;
 
 export function makeItem({ slot, ex: exId, ctx }) {
   const ex = EX[exId];

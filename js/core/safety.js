@@ -2,11 +2,11 @@
 // rulesFor: từ sổ thật, tính ra trần cho từng bài. checkNext: so một buổi với các trần đó.
 import { EX, SLOTS, poolOf } from './exercises.js';
 import { PLACES, fits, prescribe } from './plan.js';
-import { perWeek } from './round.js';
+import { perWeek, roundNo } from './round.js';
 import { nextTarget, exposures, stepFor, capKg, round1, repStep, repCap, hasKg, vnDay, daysBetween } from './progress.js';
 
 // Những lý do khiến giáo án giữ hoặc giảm: lúc đó không ai được đẩy tạ cao hơn mức app tính
-const HELD = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck', 'limit', 'missed', 'settle', 'hold', 'moresets', 'cap', 'base', 'flag'];
+const HELD = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck', 'limit', 'missed', 'settle', 'hold', 'moresets', 'cap', 'base', 'flag', 'back'];
 const LOWER = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck'];
 export const known = id => typeof id === 'string' && Object.hasOwn(EX, id);
 
@@ -20,7 +20,7 @@ export function limitFor(ex, slot, ctx) {
   const { lo, hi } = SLOTS[slot];
   const top = lo && !last ? 0 : HELD.includes(t.code) ? t.kg : Math.max(t.kg, Math.min(cap, round1(lastKg + step)));
   const reps = LOWER.includes(t.code) || !last ? (lo && !last ? hi : t.reps) : lo ? hi : Math.max(t.reps, Math.min(repCap(ex, t.kg || 1, step), t.reps + 2 * repStep(ex)));
-  return { ex: ex.id, name: ex.name, load: ex.load, unit: ex.unit, side: ex.side, now: t.kg, kg: hasKg(ex) ? top : 0, reps, rir: LOWER.includes(t.code) ? t.rir : !last ? Math.max(3, t.rir - 1) : Math.max(2, t.rir - 1), sets: lo && last && !LOWER.includes(t.code) ? Math.max(t.sets, prescribe(slot, ctx.phase, ctx.guard).sets) : t.sets, had: t.sets, step, base: lo || ex.reps, code: t.code };
+  return { ex: ex.id, name: ex.name, load: ex.load, unit: ex.unit, side: ex.side, now: t.kg, kg: hasKg(ex) ? top : 0, reps, rir: LOWER.includes(t.code) ? t.rir : !last ? Math.max(3, t.rir - 1) : Math.max(2, t.rir - 1), sets: lo && last && !LOWER.includes(t.code) ? Math.max(t.sets, prescribe(slot, ctx.phase, ctx.guard).sets - (t.less || 0)) : t.sets, had: t.sets, step, base: lo || ex.reps, code: t.code, ...(t.less ? { less: 1 } : {}) };
 }
 
 export function rulesFor({ st, base, ctx, now }) {
@@ -31,12 +31,12 @@ export function rulesFor({ st, base, ctx, now }) {
       : week >= n ? `Bảy ngày qua đã đủ ${n} buổi tạ, hôm nay phải nghỉ.` : null;
   const gear = PLACES[st.profile.place].gear, avoid = st.profile.avoid || [];
   return {
-    pos: st.position, day: base.day.key, name: base.day.name, week: base.week + 1, kind: base.phase.kind, phase: base.phase.name, today, lifts7: week, perWeek: n, stop,
+    pos: st.position, day: base.day.key, name: base.day.name, week: base.week + 1, ...(base.route ? { round: roundNo(st, base.day) } : {}), kind: base.phase.kind, phase: base.phase.name, today, lifts7: week, perWeek: n, stop,
     slots: base.items.map(it => ({
       slot: it.slot, label: SLOTS[it.slot].label, ex: it.ex, target: it.target,
       can: [...new Set([it.ex, ...poolOf(it.slot)])].filter(id => fits(EX[id], gear, ctx.profile.pains) && !avoid.includes(id)).map(id => {
         const l = limitFor(EX[id], it.slot, ctx); // hôm nay báo mệt thì trần set và phần chừa lại cũng theo mức đã bớt
-        return ctx.tired ? { ...l, kg: Math.min(l.kg, l.now), sets: Math.max(1, l.sets - 1), rir: Math.max(l.rir, Math.min(4, l.rir + 1)) } : l;
+        return ctx.tired ? { ...l, kg: Math.min(l.kg, l.now), sets: Math.max(1, l.sets - (l.less ? 0 : 1)), rir: Math.max(l.rir, Math.min(4, l.rir + 1)) } : l;
       }),
     })),
   };

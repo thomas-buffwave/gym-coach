@@ -13,15 +13,16 @@ export function reason(ex, t) {
   const u = unitOf(ex), kg = loadText(ex, t.kg), from = t.from !== undefined ? loadText(ex, t.from) : '';
   switch (t.code) {
     case 'coach': return t.why || '{HLV} xếp riêng bài này cho hôm nay.';
-    case 'base': return `Hai tuần đầu lấy số nền nên giữ nguyên, làm trong khoảng ${t.reps} tới ${t.hi} ${u}.`;
+    case 'base': return `Đang lấy số nền nên giữ nguyên, làm trong khoảng ${t.reps} tới ${t.hi} ${u}.`;
     case 'flag': return `Hai lần liền hụt ${u} nên giữ tạ, chưa tăng. {HLV} sẽ xem lại bài này.`;
     case 'first': if (t.hi && !t.kg && ex.load !== 'body' && ex.load !== 'band') return `Lần đầu nên tạ để trống. Chọn mức làm được ${t.reps} tới ${t.hi} ${u} mà vẫn còn dư ${t.rir}.`;
       return ex.load === 'body' || ex.load === 'band' ? 'Lần đầu ghi bài này. Làm chậm, chuẩn dáng là đạt.'
       : 'Lần đầu ghi bài này nên {HLV} đoán tạ thấp. Thấy nhẹ quá cứ bấm cộng, nặng thì bấm trừ.';
     case 'pain': return ex.load === 'body' || ex.load === 'band' ? 'Lần trước sếp báo đau. Đổi bài là tốt nhất, còn tập thì thật nhẹ.' : `Lần trước sếp báo đau nên hạ từ ${from} còn ${kg}. Còn đau thì đổi bài.`;
-    case 'gap': return `Nghỉ bài này ${t.gap} ngày rồi, {HLV} cho nhẹ lại để cơ quen dần.`;
-    case 'ease': return 'Mới quay lại sau khi phải dừng, tuần này tập nhẹ và ít set.';
-    case 'easy': return `Tuần nhẹ: hai set thôi, giữ dáng đẹp.`;
+    case 'gap': return t.pct === 1 ? `Nghỉ ${t.gap} ngày rồi nên giữ tạ và bớt một set.` : t.pct ? `Vừa nghỉ ${t.gap} ngày nên bớt ${Math.round(100 - t.pct * 100)}% tạ và tập ít set lại.` : `Nghỉ bài này ${t.gap} ngày rồi, {HLV} cho nhẹ lại để cơ quen dần.`;
+    case 'back': return t.pct ? `Lần trước đã nhẹ lại sau quãng nghỉ dài. Lần này lên ${kg}, lần sau mới về ${from}.` : t.gap ? `Bài này ${t.gap} ngày chưa gặp lại nên giữ tạ, chưa tăng.` : 'Về lại mức trước khi nghỉ, lần này chưa tăng.';
+    case 'ease': return 'Mới quay lại sau khi phải dừng nên tập nhẹ và ít set.';
+    case 'easy': return 'Đợt tập nhẹ: bớt set, bớt tạ, giữ dáng đẹp.';
     case 'hard': return t.from && t.from !== t.kg ? `Lần trước gần cạn sức nên bớt từ ${from} còn ${kg}.` : 'Lần trước gần cạn sức. Giữ mức này, chừa lại sức.';
     case 'stuck': return t.from && t.from !== t.kg ? `Hai lần liền hụt ${u}, lùi về ${kg} lấy đà.` : `Hai lần liền hụt ${u}, giữ mức này và làm chậm lại.`;
     case 'missed': return `Lần trước hụt vài ${u}. Giữ nguyên, làm cho đủ đã.`;

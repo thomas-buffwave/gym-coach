@@ -21,7 +21,7 @@ export function sessionPayload(st, s, share) {
   const hidden = !share.pain && (s.halted || s.eased || s.note || s.items.some(i => i.pain || i.note || SECRET.includes(i.target.code)));
   return {
     v: SCHEMA, id: s.id, day: vnDay(s.startedAt), start: vnTime(s.startedAt), min: Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000)),
-    key: s.dayKey, name: s.name, week: s.week + 1, kind: s.phase, phase: PHASE_NAME[s.phase] || s.phase, counted: !!s.counted, tired: !!s.tired, by: s.by || 'app',
+    key: s.dayKey, name: s.name, week: s.week + 1, ...(s.round === undefined ? {} : { round: s.round }), kind: s.phase, phase: PHASE_NAME[s.phase] || s.phase, counted: !!s.counted, tired: !!s.tired, by: s.by || 'app',
     vol: Math.round(sessionVolume(s)), omitted: !!hidden, ...(share.pain && s.halted ? { halted: true } : {}), ...(share.pain && s.note ? { memo: s.note } : {}),
     items: s.items.map(i => {
       const ex = EX[i.ex], t = i.target;
@@ -119,10 +119,11 @@ function adapt(st, rules, items, rest, now) {
       told.push('đổi bài tránh chỗ đau'); continue;
     }
     const l = s?.can.find(x => x.ex === i.ex);
-    const late = l?.code === 'gap'; // riêng bài này đã quá 14 ngày chưa tập
+    const late = l?.code === 'gap' || !!l?.less; // nghỉ lâu nên phải giảm
     if (!l || (!tired && !late)) { out.push(i); continue; }
-    if (tired) told.push('bớt set vì hôm nay mệt'); if (late) told.push('nhẹ lại ở bài lâu chưa tập');
-    out.push({ ...i, sets: Math.min(tired ? Math.max(1, i.sets - 1) : i.sets, l.sets), reps: Math.min(i.reps, l.reps, i.kg > l.now ? l.base : 600), rir: Math.max(i.rir, l.rir), kg: Math.min(i.kg, l.kg) });
+    const n = { ...i, sets: Math.min(tired && !l.less ? Math.max(1, i.sets - 1) : i.sets, l.sets), reps: Math.min(i.reps, l.reps, i.kg > l.now ? l.base : 600), rir: Math.max(i.rir, l.rir), kg: Math.min(i.kg, l.kg) }, less = ['sets', 'reps', 'kg'].some(k => n[k] < i[k]) || n.rir > i.rir;
+    if (tired) told.push('bớt set vì hôm nay mệt'); if (late && less) told.push(rest >= 5 ? 'nhẹ lại vì nghỉ lâu' : 'giữ mức nhẹ của đợt này');
+    out.push(n);
   }
   return { items: out, told: [...new Set(told)] };
 }

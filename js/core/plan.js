@@ -38,12 +38,20 @@ const FIRST = { key: 'F0', name: 'Toàn thân làm quen', focus: 'Dò tạ', not
 const P = (kind, name, sets, rir, note) => ({ kind, name, sets, rir, note });
 const INTRO = P('intro', 'Làm quen lại', 2, 4, 'Hai set mỗi bài, set nào cũng còn dư khoảng 4 rep.');
 const BASE = P('base', 'Dựng nền', 3, 3, 'Lên ba set, còn dư 3 rep. Tạ giữ nguyên ở buổi đầu lên set.');
-const EASY = P('easy', 'Tuần nhẹ', 2, 4, 'Bớt set, tạ còn chín phần mười để người hồi lại.');
+const EASY = P('easy', 'Tập nhẹ', 2, 4, 'Bớt set, tạ còn chín phần mười để người hồi lại.');
 const BUILD = P('build', 'Tăng dần', 3, 3, 'Ba set. Đủ rep hai buổi liền thì mới lên tạ.');
 const FIRM = P('firm', 'Chắc tay', 3, 2, 'Ba set, còn dư 2 rep. Không set nào tập tới kiệt sức.');
 export const WEEKS = [INTRO, INTRO, BASE, BASE, EASY, BUILD, BUILD, BUILD, EASY, FIRM, FIRM, FIRM];
 export const PHASE_NAME = Object.fromEntries([INTRO, BASE, EASY, BUILD, FIRM].map(p => [p.kind, p.name]));
 const AFTER = [EASY, BUILD, FIRM, FIRM]; // sau tuần 12 cứ bốn tuần lặp lại, tuần đầu là tuần nhẹ
+
+// Lộ trình 12 vòng cho giáo án xoay vòng, Master Roshi giao 02/01/2027, là kinh nghiệm của Roshi. Một vòng là năm buổi.
+// Phải đủ số vòng VÀ đủ số ngày mới sang đợt sau, nên tập thưa hay tập dồn đều không làm độ nặng tăng sớm
+const S = (phase, n, min, o) => ({ phase: { ...phase, ...o }, n, min });
+const LIGHT = { sets: 3, less: 1, note: 'Bớt một set mỗi bài, tạ còn chín phần mười để người hồi lại.' };
+export const ROUTE = [S(INTRO, 1, 14), S(BASE, 3, 21), S(EASY, 1, 0, LIGHT), S(BUILD, 4, 28, { small: 2 }), S(EASY, 1, 0, LIGHT), S(FIRM, 2, 0)];
+const LOOP = [S(BUILD, 4, 0, { small: 2 }), S(EASY, 1, 0, LIGHT)]; // xong 12 vòng, trong lúc chờ Roshi soạn lộ trình mới thì lặp bốn vòng tăng dần rồi một vòng nhẹ
+export const stageAt = i => i < ROUTE.length ? ROUTE[i] : LOOP[(i - ROUTE.length) % LOOP.length];
 
 export const needsGuard = p => p.surgery === 'yes' || p.clearance !== 'full' || p.kidney === 'yes';
 
@@ -87,7 +95,7 @@ export function buildPlan(profile) {
   }, days = split.map(fill);
   why.push(split === PPL ? 'Mở đầu bằng một buổi toàn thân làm quen, rồi năm buổi xoay vòng: Push 1, Pull 1, Leg, Push 2, Pull 2. Nghỉ bao lâu thì mở app vẫn đúng buổi kế.' : split === UL4 ? 'Bốn buổi chia thân trên và thân dưới, mỗi nhóm cơ gặp hai lần một tuần.'
     : `${split.length} buổi toàn thân, để mỗi nhóm cơ được tập ít nhất hai lần một tuần.`);
-  if (split === PPL) why.push(...(profile.ball === null || profile.ball === undefined ? [] : ['Leg tránh ngày đá bóng, cả hôm trước lẫn hôm sau. Vướng thì tập buổi khác trước, Leg dời lại chứ không mất.']), 'Hai tuần đầu chỉ lấy số nền: sếp tự dò tạ, app chưa tăng.');
+  if (split === PPL) why.push(...(profile.ball === null || profile.ball === undefined ? [] : ['Leg tránh ngày đá bóng, cả hôm trước lẫn hôm sau. Vướng thì tập buổi khác trước, Leg dời lại chứ không mất.']), 'Buổi mở đầu và vòng 1 chỉ lấy số nền: sếp tự dò tạ, app chưa tăng, ít nhất 14 ngày.', 'Lộ trình đếm theo vòng chứ không theo tuần. Nghỉ từ 5 ngày thì app tự bớt set, từ 8 ngày thì bớt cả tạ, rồi đưa về mức cũ dần dần.');
   if (guard) why.push(`${profile.kidney === 'yes' ? 'Vì thận' : 'Đang ở mức giữ an toàn'}: không set nào tập tới kiệt sức, luôn chừa ít nhất 2 rep, mỗi lần chỉ đổi một thứ là set hoặc tạ.`);
   if (profile.goal === 'lean') why.push('Bụng lộ ra chủ yếu nhờ giảm mỡ từ từ và giữ cơ, nên không có buổi gập bụng riêng.');
   if (profile.pains.length) why.push('{HLV} đã bỏ các bài đè lên chỗ sếp đang đau.');
@@ -114,7 +122,7 @@ export function prescribe(slot, phase, guard) {
   const rest = own || (main ? (['build', 'firm'].includes(phase.kind) ? 120 : 90) : (phase.kind === 'intro' ? 90 : 75));
   const o = SLOTS[slot];
   const n = o.sets || sets;
-  return { sets: n, rir: o.rir || phase.rir, rest, ...(o.rests3 && n >= 3 ? { rests: o.rests3 } : {}), ...(o.move ? { move: o.move } : {}) };
+  return { sets: n, rir: o.rir || (!main && phase.small) || phase.rir, rest, ...(o.rests3 && n >= 3 ? { rests: o.rests3 } : {}), ...(o.move ? { move: o.move } : {}) };
 }
 
 export function sessionMinutes(items) {
