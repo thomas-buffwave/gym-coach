@@ -100,6 +100,7 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
 
   const gap = Math.floor((now - all[0].at) / DAY);
   if (ease) return done(low(Math.min(.8, B?.pct || 1)), r0, 'ease', { from: kg });
+  if (B?.pct === .9 && step && step / kg > .15) return done(kg, Math.max(5, reps - 2), 'gap', { from: kg, gap: B.g, pct: .9, rir: Math.min(5, rir + 1) }); // một nấc đã hơn 15% mức tạ: giữ tạ, bớt rep và chừa thêm
   if (B?.pct) return done(low(phase.kind === 'easy' ? Math.min(.9, B.pct) : B.pct), r0, 'gap', { from: kg, gap: B.g, pct: B.pct });
   if (!back && gap >= 28) return done(low(0.8), r0, 'gap', { from: kg, gap, sets: 2, rir: 4 });
   if (!back && gap >= 14) return done(low(0.9), r0, 'gap', { from: kg, gap });

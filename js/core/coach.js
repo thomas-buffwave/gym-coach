@@ -19,7 +19,7 @@ export function reason(ex, t) {
       return ex.load === 'body' || ex.load === 'band' ? 'Lần đầu ghi bài này. Làm chậm, chuẩn dáng là đạt.'
       : 'Lần đầu ghi bài này nên {HLV} đoán tạ thấp. Thấy nhẹ quá cứ bấm cộng, nặng thì bấm trừ.';
     case 'pain': return ex.load === 'body' || ex.load === 'band' ? 'Lần trước sếp báo đau. Đổi bài là tốt nhất, còn tập thì thật nhẹ.' : `Lần trước sếp báo đau nên hạ từ ${from} còn ${kg}. Còn đau thì đổi bài.`;
-    case 'gap': return t.pct === 1 ? `Nghỉ ${t.gap} ngày rồi nên giữ tạ và bớt một set.` : t.pct ? `Vừa nghỉ ${t.gap} ngày nên bớt ${Math.round(100 - t.pct * 100)}% tạ và tập ít set lại.` : `Nghỉ bài này ${t.gap} ngày rồi, {HLV} cho nhẹ lại để cơ quen dần.`;
+    case 'gap': return t.pct === 1 ? `Nghỉ ${t.gap} ngày rồi nên giữ tạ và bớt một set.` : t.pct && t.kg && t.kg === t.from ? `Vừa nghỉ ${t.gap} ngày. Một nấc tạ ở bài này quá lớn nên giữ ${kg}, bớt rep và chừa thêm.` : t.pct ? `Vừa nghỉ ${t.gap} ngày nên bớt ${Math.round(100 - t.pct * 100)}% tạ và tập ít set lại.` : `Nghỉ bài này ${t.gap} ngày rồi, {HLV} cho nhẹ lại để cơ quen dần.`;
     case 'back': return t.pct ? `Lần trước đã nhẹ lại sau quãng nghỉ dài. Lần này lên ${kg}, lần sau mới về ${from}.` : t.gap ? `Bài này ${t.gap} ngày chưa gặp lại nên giữ tạ, chưa tăng.` : 'Về lại mức trước khi nghỉ, lần này chưa tăng.';
     case 'rest': return 'Đã nghỉ đủ mà set sau vẫn tụt nhiều rep, nên nghỉ thêm 30 giây và giữ tạ.';
     case 'drop': return `Nghỉ thêm rồi mà set sau vẫn tụt nhiều rep, nên bớt từ ${from} còn ${kg}.`;

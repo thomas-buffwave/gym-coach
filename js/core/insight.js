@@ -4,6 +4,7 @@ import { exposures, restState } from './progress.js';
 
 export const NEED = 4;
 export const WHYS = { ban: 'Máy bận', kho: 'Khó chịu', gio: 'Hết giờ', ngan: 'Không thích' };
+export const WHERE = { back: 'Lưng dưới', shoulder: 'Vai', knee: 'Gối', wrist: 'Cổ tay, khuỷu', other: 'Chỗ khác' };
 const avg = l => l.reduce((a, b) => a + b, 0) / l.length;
 // Sức của một lần tập. Set ghi dư 5+ chỉ cho biết mức tối thiểu nên không tính; bài không có kg thì so số rep hoặc giây
 function power(e, ex) {

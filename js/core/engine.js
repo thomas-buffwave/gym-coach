@@ -135,7 +135,7 @@ export function logSet(st, i, set, now, at = null) {
 }
 export const removeSet = (st, i, k) => editItem(st, i, it => ({ ...it, sets: it.sets.filter((_, n) => n !== k) }));
 export const setNote = (st, i, note) => editItem(st, i, it => ({ ...it, note }));
-export const setPain = (st, i, pain) => editItem(st, i, it => ({ ...it, pain }));
+export const setPain = (st, i, pain, at = '') => editItem(st, i, ({ painAt: _, ...it }) => ({ ...it, pain, ...(pain && at ? { painAt: at } : {}) }));
 // Khởi động: xong một lượt thì đếm thêm và nghỉ, bỏ qua thì tắt hẳn cho bài này
 export function warmDone(st, i, now) {
   const w = warmOf(st, i); if (!w) return st;

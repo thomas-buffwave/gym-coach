@@ -8,6 +8,7 @@ import { afterSet, fmt, big } from './core/coach.js';
 import * as X from './core/exchange.js';
 import { setCoach, coach, named, cleanName, cleanBot, botOk, COACH } from './core/name.js';
 import { latestSession } from './core/safety.js';
+import { WHERE } from './core/insight.js';
 import { isRound, rounds } from './core/round.js';
 import { parseLink, ping, flush, fetchNext } from './core/sheet.js';
 import { html, $, parseNum, openSheet, closeSheet, toast, dateLong } from './ui/dom.js';
@@ -19,7 +20,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.13.0';
+export const APP_VERSION = '2.14.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -290,8 +291,9 @@ const ACT = {
     const i = st.active.cur;
     if (st.active.items[i].pain) { closeSheet(); commit(E.setPain(st, i, false)); return render(); }
     commit(E.setPain(st, i, true)); render();
-    openSheet(html`<h2>Đau thì dừng bài này</h2><p>Mỏi cơ là bình thường. Đau nhói ở khớp thì đừng cố. Lần sau {HLV} tự hạ tạ bài này.</p><div class="stack"><button class="key hot" data-act="swap">Đổi bài khác</button><button class="key" data-act="skip">Bỏ bài này hôm nay</button><button class="link mid red" data-act="signs">Đau ở hông lưng, hoặc thấy lạ trong người</button><button class="link mid" data-act="close">Quay lại</button></div>`);
+    openSheet(html`<h2>Đau thì dừng bài này</h2><p>Mỏi cơ là bình thường. Đau nhói ở khớp thì đừng cố. Lần sau {HLV} tự hạ tạ bài này.</p><p class="soft gap">Đau ở đâu? Không chọn cũng được.</p><div class="two whys">${Object.entries(WHERE).map(([k, t]) => html`<button class="key" data-act="pain-at" data-v="${k}" aria-pressed="false">${t}</button>`)}</div><div class="stack"><button class="key hot" data-act="swap">Đổi bài khác</button><button class="key" data-act="skip">Bỏ bài này hôm nay</button><button class="link mid red" data-act="signs">Đau ở hông lưng, hoặc thấy lạ trong người</button><button class="link mid" data-act="close">Quay lại</button></div>`);
   },
+  'pain-at': (v, el) => { const i = st.active.cur, at = st.active.items[i].painAt === v ? '' : v; commit(E.setPain(st, i, true, at)); for (const b of el.parentElement.children) b.setAttribute('aria-pressed', b.dataset.v === at); },
   skip: () => { const it = st.active.items[st.active.cur]; if (it.skipped || it.pain) return ACT['do-skip'](it.pain ? 'kho' : ''); openSheet(skipSheet(st)); },
   'do-skip': why => {
     closeSheet(); const i = st.active.cur, was = st.active.items[i].skipped;

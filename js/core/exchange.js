@@ -26,7 +26,7 @@ export function sessionPayload(st, s, share) {
     items: s.items.map(i => {
       const ex = EX[i.ex], t = i.target;
       return { slot: i.slot, ex: i.ex, name: ex.name, ...(ex.custom ? { custom: true, muscle: ex.muscle } : {}), ...(i.added ? { added: true } : {}), unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), ...(t.less ? { less: 1 } : {}), ...(t.plus ? { plus: t.plus } : {}), ...(t.tired ? { tired: true } : {}), code: code(t.code, share) },
-        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(i.why && (share.pain || i.why !== 'kho') ? { why: i.why } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
+        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(i.why && (share.pain || i.why !== 'kho') ? { why: i.why } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, ...(i.pain && i.painAt ? { painAt: i.painAt } : {}), note: i.note || '' } : {}) };
     }),
   };
 }
