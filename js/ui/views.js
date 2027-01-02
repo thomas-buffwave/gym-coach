@@ -1,10 +1,11 @@
+import { verdict, highlight } from '../core/insight.js';
 import { html, dateLong, dateShort } from './dom.js';
 import { restDays } from '../core/safety.js';
 import { where, comeback, perWeek, isRound, rounds, roundNo, CAPS, DOW } from '../core/round.js';
 import { EX, EXERCISES, MUSCLES, SLOTS, LOADS, customs } from '../core/exercises.js';
 import { WEEKS, ROUTE, stageAt, phaseAt, proteinRange, sessionMinutes, prescribe, PLACES } from '../core/plan.js';
-import { preview, nextRules, currentWeight, sessionProgress } from '../core/engine.js';
-import { reason, fmt, big, unitOf, sessionVerdict, weightAdvice, signAdvice, SIGNS } from '../core/coach.js';
+import { preview, nextRules, currentWeight, sessionProgress, replaceOptions } from '../core/engine.js';
+import { reason, fmt, big, unitOf, sessionVerdict, signAdvice, SIGNS } from '../core/coach.js';
 import * as S from '../core/stats.js';
 import { restList, clock } from '../core/timer.js';
 import { DAY, dayKey, nextTarget } from '../core/progress.js';
@@ -146,7 +147,7 @@ export function progressView(st, now, ui) {
     const ids = [...new Set([...st.sessions].reverse().flatMap(s => s.items.filter(i => i.sets.length).map(i => i.ex)))], sel = ui.wk ?? P.ps.findIndex(p => p.now), w = P.ps[sel] || P.ps[0];
     return html`<main class="page">${head}
     <section class="lcd"><div class="row soft"><span>${P.head}</span><span>tấn</span></div>${bars(P.ps, sel)}<p>${w.name}: ${w.sessions} buổi, ${w.sets} set, ${big(w.volume)} kg.</p></section>
-    <h2>Từng bài</h2><div class="tiles">${ids.slice(0, ui.allEx ? undefined : 6).map(id => { const pts = S.trend(st.sessions, id), u = S.trendUnit(id), l = pts[pts.length - 1]; return html`<button class="key tile" data-act="ex" data-v="${id}"><span class="nm">${EX[id].name}</span><span class="n">${fmt(l.value)}${u === 'kg' ? 'kg' : u === 'giây' ? 's' : ''}</span><span class="d soft">${pts.length > 1 ? delta(l.value - pts[0].value, u) : 'buổi đầu'}</span>${spark(pts)}</button>`; })}</div>
+    <h2>Từng bài</h2><div class="tiles">${ids.slice(0, ui.allEx ? undefined : 6).map(id => { const pts = S.trend(st.sessions, id), u = S.trendUnit(id), l = pts[pts.length - 1]; return html`<button class="key tile" data-act="ex" data-v="${id}"><span class="nm">${EX[id].name}</span><span class="n">${fmt(l.value)}${u === 'kg' ? 'kg' : u === 'giây' ? 's' : ''}</span><span class="d ${verdict(st.sessions, id).kind === 'up' ? 'up' : 'soft'}">${verdict(st.sessions, id).text}</span>${spark(pts)}</button>`; })}</div>
     ${!ui.allEx && ids.length > 6 ? html`<button class="key" style="margin-top:14px" data-act="all-ex">Xem cả ${ids.length} bài</button>` : ''}
     ${weightTile}</main>`;
   }
@@ -162,27 +163,38 @@ export function progressView(st, now, ui) {
     ${!ui.allEx && Math.max(old.length, fresh.length) > 5 ? html`<button class="key gap" data-act="all-ex">Xem cả ${moves.length} bài</button>` : ''}
     <h2>Set theo nhóm cơ</h2><div class="mod pad"><p class="soft small" style="margin-bottom:6px">${P.hint} Cơ phụ tính nửa set.</p>${Object.entries(MUSCLES).filter(([k]) => did[k] || plan[k]).map(([k, t]) => html`<div class="mus"><span>${t}</span><div class="meter" aria-hidden="true">${Array.from({ length: cells }, (_, i) => html`<i class="${i < on(did[k]) ? 'on' : i < on(plan[k]) ? 'want' : ''}"></i>`)}</div><span class="n">${fmt(did[k])}/${fmt(plan[k] || 0)}</span></div>`)}</div>${short.length ? html`<p class="gap"><b>Còn thiếu:</b> ${short.map(([k, t]) => `${t.toLowerCase()} ${fmt(plan[k] - did[k])} set`).join(', ')}.</p>` : ''}</main>`;
 }
+const trendText = v => v.kind === 'few' ? html`<b>${v.text}.</b> Cần bốn lần tập có ghi số dư dưới 5+ mới kết luận.` : html`<b>${v.text}</b>, ${v.pct > 0 ? '+' : ''}${fmt(v.pct)}% sức ước tính: hai lần mới nhất so với hai lần trước đó.`;
 export function exSheet(st, id, pt) {
   const pts = S.trend(st.sessions, id).slice(-16), u = S.trendUnit(id), ex = EX[id], sel = pts[pt] ? pt : pts.length - 1, p = pts[sel];
-  return html`<h2>${ex.name}</h2><p><span class="n" style="font-size:40px;line-height:1.1">${fmt(p.value)}</span> <span class="soft">${u}${ex.load === 'db' ? ' mỗi tay' : ''}${u === 'kg' ? ` × ${p.reps} rep` : ''}, dư ${p.rir === 5 ? 'từ 5' : p.rir}, ngày ${dateShort(p.at)}</span></p>${p.e1 ? html`<p class="gap">Sức mạnh ước tính ${fmt(p.e1)} kg${sel && pts[0].e1 ? `, ${delta(Math.round((p.e1 / pts[0].e1 - 1) * 1000) / 10, '%').replace('giữ nguyên', 'bằng')} so với ${dateShort(pts[0].at)}` : ''}</p>` : ''}<div class="mod pad chart gap">${trendChart(pts, u, sel)}</div><div class="stack"><button class="key" data-act="close">Đóng</button></div>`;
+  return html`<h2>${ex.name}</h2><p><span class="n" style="font-size:40px;line-height:1.1">${fmt(p.value)}</span> <span class="soft">${u}${ex.load === 'db' ? ' mỗi tay' : ''}${u === 'kg' ? ` × ${p.reps} rep` : ''}, dư ${p.rir === 5 ? 'từ 5' : p.rir}, ngày ${dateShort(p.at)}</span></p>${p.e1 ? html`<p class="gap">Sức mạnh ước tính ${fmt(p.e1)} kg${sel && pts[0].e1 ? `, ${delta(Math.round((p.e1 / pts[0].e1 - 1) * 1000) / 10, '%').replace('giữ nguyên', 'bằng')} so với ${dateShort(pts[0].at)}` : ''}</p>` : ''}<p class="gap">${trendText(verdict(st.sessions, id))}</p><div class="mod pad chart gap">${trendChart(pts, u, sel)}</div><div class="stack"><button class="key" data-act="close">Đóng</button></div>`;
 }
 function weightBlock(st) {
   const w = st.weights;
-  return html`<h2>Cân nặng</h2><div class="mod pad chart">${w.length ? html`<div class="row"><span class="n" style="font-size:32px;line-height:1.1">${fmt(w[w.length - 1].kg)}kg</span>${w.length > 1 ? html`<span class="soft">${delta(Math.round((w[w.length - 1].kg - w[0].kg) * 10) / 10, 'kg')}</span>` : ''}</div>${w.length > 1 ? trendChart(w.slice(-20).map(x => ({ at: new Date(x.d + 'T12:00').getTime(), value: x.kg })), 'kg') : ''}` : ''}<p class="${w.length ? 'gap' : ''}">${weightAdvice(S.weightRate(w), st.profile.goal)}</p></div><button class="key gap" data-act="ask-weight">Ghi cân nặng</button>`;
+  return html`<h2>Cân nặng</h2><div class="mod pad chart">${w.length ? html`<div class="row"><span class="n" style="font-size:32px;line-height:1.1">${fmt(w[w.length - 1].kg)}kg</span>${w.length > 1 ? html`<span class="soft">${delta(Math.round((w[w.length - 1].kg - w[0].kg) * 10) / 10, 'kg')}</span>` : ''}</div>${w.length > 1 ? trendChart(w.slice(-20).map(x => ({ at: new Date(x.d + 'T12:00').getTime(), value: x.kg })), 'kg') : ''}` : ''}${w.length ? '' : html`<p>Chưa ghi cân nặng.</p>`}</div><button class="key gap" data-act="ask-weight">Ghi cân nặng</button>`;
 }
 
 export const sessionSheet = s => html`<h2>${s.name}</h2><p class="soft">${dateLong(s.startedAt)}, ${Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000))} phút, ${s.round === undefined ? `tuần ${s.week + 1}` : s.round ? `vòng ${s.round}` : 'buổi mở đầu'}${s.by === 'buu' ? ', {HLV} gửi' : ''}</p>${s.halted ? html`<p class="red gap"><b>Dừng giữa chừng vì có dấu hiệu lạ.</b></p>` : ''}
   <ul class="mod gap">${s.items.map(i => { const ex = EX[i.ex]; return html`<li style="display:block"><b>${ex.name}</b>${i.from ? html` <span class="soft small">thay cho ${EX[i.from].name}</span>` : ''}${i.pain ? html` <span class="red small">có đau</span>` : ''}${i.sets.length ? html`<div style="display:flex;flex-wrap:wrap;gap:2px 16px">${i.sets.map(x => html`<span><span class="n">${pair(ex, x)}</span> <span class="soft small">dư ${r5(x.rir)}${x.rest ? `, nghỉ trước ${clock(x.rest)}` : ''}</span></span>`)}</div>` : html`<br><span class="soft small">bỏ qua</span>`}${i.note ? html`<p class="small">${i.note}</p>` : ''}</li>`; })}</ul>
   ${s.note ? html`<p class="gap">Ghi chú: ${s.note}</p>` : ''}<div class="stack"><button class="key" data-act="close">Đóng</button><button class="link" data-act="memo" data-v="${s.id}">${s.note ? 'Sửa ghi chú buổi' : 'Ghi chú buổi này'}</button><button class="link mid red" data-act="ask-del" data-v="${s.id}">Xoá buổi này</button></div>`;
 
-const MOVE = { load: 'Lên tạ', light: 'Lên tạ', rep: 'Thêm rep', hard: 'Hạ tạ', stuck: 'Hạ tạ', pain: 'Hạ tạ', easy: 'Tập nhẹ', back: 'Giữ', moresets: 'Thêm set', base: 'Giữ', flag: 'Giữ', missed: 'Giữ', hold: 'Giữ', settle: 'Giữ', cap: 'Đổi cách', limit: 'Giới hạn', gap: 'Nhẹ lại', ease: 'Nhẹ lại' };
+const MOVE = { load: 'Lên tạ', light: 'Lên tạ', rep: 'Thêm rep', hard: 'Hạ tạ', stuck: 'Hạ tạ', pain: 'Hạ tạ', easy: 'Tập nhẹ', back: 'Giữ', rest: 'Nghỉ thêm', drop: 'Hạ tạ', moresets: 'Thêm set', base: 'Giữ', flag: 'Giữ', missed: 'Giữ', hold: 'Giữ', settle: 'Giữ', cap: 'Đổi cách', limit: 'Giới hạn', gap: 'Nhẹ lại', ease: 'Nhẹ lại' };
 export const label = t => (['hard', 'stuck', 'pain'].includes(t.code) && t.from === t.kg) ? 'Giữ' : MOVE[t.code] || '';
 export const party = s => sessionVerdict(s).tone === 'ok' && s.counted && !s.halted;
+function tip(st, session, ui) {
+  const h = session.counted && highlight(st.sessions, session); if (!h) return '';
+  const fixed = ui.done?.fixed, can = h.kind === 'pain' && !fixed && replOf(st, session, h).length;
+  return html`<h2>Đáng chú ý</h2><div class="mod pad"><p>${fixed ? `Từ nay dùng ${EX[fixed].name} thay cho ${EX[h.ex].name}.` : h.text}</p></div>${can ? html`<button class="key" style="margin-top:4px" data-act="repl">Đổi hẳn bài này</button>` : ''}`;
+}
+const replOf = (st, s, h) => replaceOptions(st, s.dayKey, h.slot, h.ex);
+export function replaceSheet(st, done) {
+  const s = done.session, h = highlight(st.sessions, s);
+  return html`<h2>Thay ${EX[h.ex].name}</h2><p class="soft">Từ nay buổi ${s.name} dùng bài mới.</p><div class="stack">${replOf(st, s, h).map(id => html`<button class="key left" data-act="do-repl" data-v="${s.dayKey}|${h.slot}|${id}"><b>${EX[id].name}</b></button>`)}<button class="link mid" data-act="close">Thôi</button></div>`;
+}
 export function doneView(st, session, looks, now, ui, records = []) {
   const ra = S.restAvg(session), v = sessionVerdict(session), bk = backupLine(st, now), vol = S.sessionVolume(session), cell = (n, t) => html`<div><div class="num" data-count="${n}">${big(n)}</div><div>${t}</div></div>`;
   return html`<main class="page cta done"><section class="lcd cover"><div class="art gong">${speed()}${roshi(party(session) ? 'gong' : 'gay')}<div class="top2"><span class="chip">${session.name}, ${dm(session.startedAt)}</span></div></div><h1 class="big" data-fit="52,34">Xong buổi</h1><div class="under"><p class="bubble">${v.text}</p>
       <div class="stats">${cell(S.sessionSets(session), 'set')}${cell(Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000)), 'phút')}${vol ? cell(Math.round(vol), 'kg') : ''}</div>${ra ? html`<p class="soft gap">Nghỉ giữa set trung bình ${clock(ra.real)}, đề ra ${clock(ra.plan)}.</p>` : ''}</div></section>${records.length ? html`<div class="marks"><h2>Mốc tạ mới</h2>${records.map(r => html`<div class="newrec"><b>${EX[r.ex].name}</b><span class="num">${fmt(r.from)} → ${fmt(r.to)}kg</span></div>`)}</div>` : ''}${sync(ui)}
-    ${looks.length ? html`<h2>Lần tới {HLV} đổi gì</h2><ul class="mod">${looks.map(({ item, next }) => { const ex = EX[item.ex]; return html`<li class="cmp"><div class="row"><b>${ex.name}</b>${aim(ex, next)}</div><p class="soft small">${next.code === 'rep' && ex.unit === 'sec' ? 'Thêm giây' : label(next)}. ${reason(ex, next).replaceAll('Lần trước', 'Hôm nay').replace('Lần này', 'Lần tới')}</p></li>`; })}</ul>` : ''}
+    ${tip(st, session, ui)}${looks.length ? html`<h2>Lần tới {HLV} đổi gì</h2><ul class="mod">${looks.map(({ item, next }) => { const ex = EX[item.ex]; return html`<li class="cmp"><div class="row"><b>${ex.name}</b>${aim(ex, next)}</div><p class="soft small">${next.code === 'rep' && ex.unit === 'sec' ? 'Thêm giây' : label(next)}. ${reason(ex, next).replaceAll('Lần trước', 'Hôm nay').replace('Lần này', 'Lần tới')}</p></li>`; })}</ul>` : ''}
     <button class="key left" style="margin-top:16px" data-act="memo" data-v="${session.id}"><span><b>${session.note ? 'Sửa ghi chú buổi' : 'Ghi chú buổi này'}</b>${session.note ? html`<small>${session.note}</small>` : ''}</span></button>
     <p class="soft small" style="margin:16px 0 8px">${bk.text}.</p><button class="key" data-act="export">Sao lưu nhật ký</button></main>
     <div class="foot"><div><button class="main dark" data-act="tab" data-v="today"><span>Xong</span>${ARROW}</button></div></div>`;

@@ -6,8 +6,8 @@ import { perWeek, roundNo } from './round.js';
 import { nextTarget, exposures, stepFor, capKg, round1, repStep, repCap, hasKg, vnDay, daysBetween } from './progress.js';
 
 // Những lý do khiến giáo án giữ hoặc giảm: lúc đó không ai được đẩy tạ cao hơn mức app tính
-const HELD = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck', 'limit', 'missed', 'settle', 'hold', 'moresets', 'cap', 'base', 'flag', 'back'];
-const LOWER = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck'];
+const HELD = ['pain', 'ease', 'gap', 'easy', 'hard', 'stuck', 'limit', 'missed', 'settle', 'hold', 'moresets', 'cap', 'base', 'flag', 'back', 'rest', 'drop'];
+const LOWER = ['drop', 'pain', 'ease', 'gap', 'easy', 'hard', 'stuck'];
 export const known = id => typeof id === 'string' && Object.hasOwn(EX, id);
 
 export const latestSession = sessions => sessions.reduce((m, s) => !m || s.startedAt > m.startedAt ? s : m, null);

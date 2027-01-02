@@ -13,13 +13,13 @@ import { parseLink, ping, flush, fetchNext } from './core/sheet.js';
 import { html, $, parseNum, openSheet, closeSheet, toast, dateLong } from './ui/dom.js';
 import { blank, STEPS, applyAnswer, onboardingView, toProfile } from './ui/onboarding.js';
 import * as V from './ui/views.js';
-import { sessionView, noKg, swapSheet, pickSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, ruleX, PX } from './ui/session.js';
+import { sessionView, noKg, swapSheet, skipSheet, pickSheet, moreSheet, listSheet, leaveSheet, segsOn, dialStep, ruleX, PX } from './ui/session.js';
 import * as B from './ui/buu.js';
 import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.12.0';
+export const APP_VERSION = '2.13.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -155,7 +155,7 @@ function setDraft(f, v) {
 }
 
 const MUSCLE_TAB = () => ui.view === 'kho' && ui.mus !== 'own' ? ui.mus || null : null;
-const openCheck = mode => { ui.ckMode = mode; const c = E.checkinToday(st, now()); ui.ck = { feel: c?.feel, sleep: c?.sleep, pains: c?.pains, short: !!c?.short }; openSheet(B.checkinSheet(ui.ck, mode)); };
+const openCheck = mode => { ui.ckMode = mode; const c = E.checkinToday(st, now()); ui.ck = { feel: c?.feel, sleep: c?.sleep, pains: c?.pains, short: !!c?.short, heavy: c?.heavy }; openSheet(B.checkinSheet(ui.ck, mode)); };
 // ---- thước trượt: vẽ lại đúng thước đó, không dựng lại cả màn để ngón tay không bị tuột
 let knob = null;
 function paint(f) {
@@ -200,8 +200,8 @@ const ACT = {
   'edit-profile': () => { if (st.active) return toast('Đang có buổi tập dở. Kết thúc buổi rồi sửa nhé sếp.'); ui.ob = { step: 0, d: { ...blank(), ...st.profile, painsSet: true, weight: E.currentWeight(st) }, pre: [], editing: true }; render(); },
   // vào buổi
   checkin: () => openCheck('local'), 'checkin-make': () => openCheck('make'),
-  ck: (v, el) => { const f = el.dataset.f, c = ui.ck; if (f === 'pains') c.pains = v === 'none' ? [] : c.pains?.includes(v) ? c.pains.filter(x => x !== v) : [...(c.pains || []), v]; else c[f] = f === 'short' ? !!v : v; const d = $('#sheet'), y = d.scrollTop; openSheet(B.checkinSheet(c, ui.ckMode)); d.scrollTop = y; },
-  'ck-ok': v => { Object.assign(ui.ck, { feel: 'ok', sleep: 'ok', pains: [], short: false }); ACT[v === 'make' ? 'make' : 'start'](); },
+  ck: (v, el) => { const f = el.dataset.f, c = ui.ck; if (f === 'pains') c.pains = v === 'none' ? [] : c.pains?.includes(v) ? c.pains.filter(x => x !== v) : [...(c.pains || []), v]; else c[f] = ['short', 'heavy'].includes(f) ? !!v : v; const d = $('#sheet'), y = d.scrollTop; openSheet(B.checkinSheet(c, ui.ckMode)); d.scrollTop = y; },
+  'ck-ok': v => { Object.assign(ui.ck, { feel: 'ok', sleep: 'ok', pains: [], short: false, heavy: false }); ACT[v === 'make' ? 'make' : 'start'](); },
   start: () => { if (!B.checkOk(ui.ck)) return; closeSheet(); commit(E.setCheckin(st, now(), ui.ck)); ACT['use-local'](); },
   make: () => { if (!B.checkOk(ui.ck)) return; closeSheet(); commit(E.setCheckin(st, now(), ui.ck)); ui.prepText = ''; ui.view = 'offer'; render(); },
   take: () => { unlockAudio(); const t = X.prepare(st, now()); if (!t) return render(); commit(E.startSession(st, now(), { plan: t })); enterSession(); },
@@ -266,7 +266,8 @@ const ACT = {
   'end-rest': () => { // đứng ở bài vừa xong mà bấm vào set thì sang luôn bài kế
     const l = st.active.items, i = st.active.cur, k = E.itemDone(l[i]) ? [l.findIndex((x, n) => n > i && !E.itemDone(x)), l.findIndex(x => !E.itemDone(x))].find(x => x >= 0) ?? i : i;
     commit(E.setActive(st, { timer: null, readyAt: l[i].warm > 0 && !l[i].sets.length && st.active.planned ? st.active.readyAt : now(), cur: k })); if (k !== i) refreshDraft(); render(); },
-  swap: () => openSheet(swapSheet(st)), pick: v => { openSheet(pickSheet(st, v || EX[st.active.items[st.active.cur].ex].muscle)); $('#sheet .chips [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); },
+  swap: () => { ui.why = ''; openSheet(swapSheet(st)); }, why: (v, el) => { ui.why = ui.why === v ? '' : v; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', b.dataset.v === ui.why); },
+  repl: () => openSheet(V.replaceSheet(st, ui.done)), 'do-repl': v => { const [day, slot, to] = v.split('|'); closeSheet(); commit(E.replaceEx(st, day, slot, to)); refreshDraft(); ui.done.fixed = to; syncNow(); render(); }, pick: v => { openSheet(pickSheet(st, v || EX[st.active.items[st.active.cur].ex].muscle)); $('#sheet .chips [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); },
   'do-add': v => { closeSheet(); commit(E.addItem(st, v, now())); refreshDraft(); render(); },
   // thêm bài mới: then cho biết lưu xong thì đổi sang bài đó, thêm vào buổi, hay chỉ cất vào kho
   'new-ex': v => { const cur = v && EX[st.active.items[st.active.cur].ex]; ui.form = { name: '', muscle: cur ? cur.muscle : MUSCLE_TAB(), load: 'mach', side: false, cue: '', then: v || '', forever: $('#forever')?.getAttribute('aria-checked') === 'true' }; openSheet(V.exForm(ui.form, false)); },
@@ -277,10 +278,10 @@ const ACT = {
     const f = ui.form, name = $('#ex-name').value.trim(), low = name.toLowerCase(); if (!name) return toast('Sếp gõ tên bài đã nhé.'); if (!f.muscle) return toast('Sếp chọn nhóm cơ chính đã nhé.');
     if (Object.values(EX).some(e => e.id !== f.id && !e.off && e.name.toLowerCase() === low)) return toast('Kho đã có bài tên này rồi.');
     const r = E.saveCustom(st, { ...f, name, cue: $('#ex-cue').value }, now()); closeSheet(); commit(r.st);
-    if (f.then && st.active) { commit(f.then === 'swap' ? E.swapItem(st, st.active.cur, r.id, now(), !!f.forever) : E.addItem(st, r.id, now())); refreshDraft(); }
+    if (f.then && st.active) { commit(f.then === 'swap' ? E.swapItem(st, st.active.cur, r.id, now(), !!f.forever, ui.why) : E.addItem(st, r.id, now())); refreshDraft(); }
     render(); if (!f.then) toast(f.id ? 'Đã sửa bài.' : `Đã thêm ${name}. Lúc tập, chọn Đổi bài hoặc Thêm để dùng.`); },
   'drop-ex': v => { const n = EX[v].name; closeSheet(); commit(E.dropCustom(st, v)); render(); toast(`Đã xoá ${n} khỏi kho.`); },
-  'do-swap': v => { const forever = $('#forever').getAttribute('aria-checked') === 'true'; closeSheet(); commit(E.swapItem(st, st.active.cur, v, now(), forever)); refreshDraft(); render(); },
+  'do-swap': v => { const forever = $('#forever').getAttribute('aria-checked') === 'true'; closeSheet(); commit(E.swapItem(st, st.active.cur, v, now(), forever, ui.why)); refreshDraft(); render(); },
   note: () => openSheet(html`<h2>Ghi chú</h2><textarea class="in" id="note" placeholder="Ví dụ: ghế nấc 4, tay phải yếu hơn">${st.active.items[st.active.cur].note}</textarea><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-note">Lưu</button></div>`),
   'save-note': () => { const t = $('#note').value.trim().slice(0, 500); closeSheet(); commit(E.setNote(st, st.active.cur, t)); render(); },
   memo: v => openSheet(html`<h2>Ghi chú cả buổi</h2><textarea class="in" id="memo" placeholder="Ví dụ: gym đông, tập vội">${st.sessions.find(s => s.id === v)?.note || ''}</textarea><div class="stack" style="margin-top:14px"><button class="key hot" data-act="save-memo" data-v="${v}">Lưu</button></div>`),
@@ -291,9 +292,10 @@ const ACT = {
     commit(E.setPain(st, i, true)); render();
     openSheet(html`<h2>Đau thì dừng bài này</h2><p>Mỏi cơ là bình thường. Đau nhói ở khớp thì đừng cố. Lần sau {HLV} tự hạ tạ bài này.</p><div class="stack"><button class="key hot" data-act="swap">Đổi bài khác</button><button class="key" data-act="skip">Bỏ bài này hôm nay</button><button class="link mid red" data-act="signs">Đau ở hông lưng, hoặc thấy lạ trong người</button><button class="link mid" data-act="close">Quay lại</button></div>`);
   },
-  skip: () => {
+  skip: () => { const it = st.active.items[st.active.cur]; if (it.skipped || it.pain) return ACT['do-skip'](it.pain ? 'kho' : ''); openSheet(skipSheet(st)); },
+  'do-skip': why => {
     closeSheet(); const i = st.active.cur, was = st.active.items[i].skipped;
-    let n = E.skipItem(st, i, !was);
+    let n = E.skipItem(st, i, !was, why);
     if (!was) { const k = n.active.items.findIndex((x, j) => j > i && !E.itemDone(x)); if (k >= 0) n = E.setActive(n, { cur: k }); }
     commit(n); refreshDraft(); render();
   },

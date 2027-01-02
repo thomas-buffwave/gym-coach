@@ -8,10 +8,11 @@ const PAINS = [['none', 'Không đau'], ['back', 'Lưng dưới'], ['shoulder', 
 export const checkOk = c => !!c.feel && !!c.sleep && !!c.pains;
 export function checkinSheet(c, mode) { // mode: 'make' tạo buổi hôm nay rồi xem trước, 'local' vào thẳng giáo án sẵn
   const pick = (f, v, t) => html`<button class="key" data-act="ck" data-f="${f}" data-v="${v}" aria-pressed="${c[f] === v}">${t}</button>`;
-  return html`<h2>Hôm nay sếp thế nào?</h2><button class="main quick" data-act="ck-ok" data-v="${mode}"><span>Ổn hết, ${mode === 'make' ? 'xem buổi' : 'vào tập'}<small>Khoẻ, ngủ đủ, không đau</small></span></button><p class="soft" style="margin:16px 0 -6px">Có gì khác thì chọn từng mục</p>
+  return html`<h2>Hôm nay sếp thế nào?</h2><button class="main quick" data-act="ck-ok" data-v="${mode}"><span>Ổn hết, ${mode === 'make' ? 'xem buổi' : 'vào tập'}<small>Ngủ đủ, không đau, không vừa đá bóng</small></span></button><p class="soft" style="margin:16px 0 -6px">Có gì khác thì chọn từng mục</p>
     <h3>Trong người</h3><div class="keys">${pick('feel', 'ok', 'Khoẻ')}${pick('feel', 'tired', 'Hơi mệt')}</div>
     <h3>Đêm qua ngủ</h3><div class="keys">${pick('sleep', 'ok', 'Đủ giấc')}${pick('sleep', 'short', 'Thiếu ngủ')}</div>
     <h3>Đau khớp hay cơ chỗ nào?</h3><div class="two">${PAINS.map(([v, t]) => html`<button class="key" ${v === 'none' ? html`style="grid-column:1/-1"` : ''} data-act="ck" data-f="pains" data-v="${v}" aria-pressed="${!!c.pains && (v === 'none' ? !c.pains.length : c.pains.includes(v))}">${t}</button>`)}</div>
+    <h3>24 giờ qua có đá bóng hay vận động nặng?</h3><div class="keys">${[['', 'Không'], ['yes', 'Có']].map(([v, t]) => html`<button class="key" data-act="ck" data-f="heavy" data-v="${v}" aria-pressed="${c.heavy === !!v}">${t}</button>`)}</div>
     <h3>Thời gian</h3><div class="keys">${[['', 'Thoải mái'], ['yes', 'Ít phút, chỉ bài chính']].map(([v, t]) => html`<button class="key" data-act="ck" data-f="short" data-v="${v}" aria-pressed="${!!c.short === !!v}">${t}</button>`)}</div>
     <div class="stack"><button class="key hot" data-act="${mode === 'make' ? 'make' : 'start'}" ${checkOk(c) ? '' : 'disabled'}>${mode === 'make' ? 'Xem buổi hôm nay' : 'Vào tập'}</button><button class="link mid red" data-act="signs">Đau hông lưng, tiểu ra máu, sốt, đau ngực</button></div>
     ${mode === 'make' ? '' : html`<p class="soft small gap">Khởi động 8 phút trước: đi bộ nhanh hoặc đạp xe, bài có tạ đầu tiên app sẽ nhắc set nhẹ.</p>`}<button class="link mid" data-act="close">Để sau</button>`;

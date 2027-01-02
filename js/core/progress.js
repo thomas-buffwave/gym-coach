@@ -61,6 +61,15 @@ function comeTags(all, back, ex) {
   }
   const g = worst(all[0].at, Infinity); return { tags, old, g, pct: pct(g) };
 }
+// Giờ nghỉ có đủ không: ba lần liền, set sau tụt từ 25% số rep ở cùng mức tạ. Trả về '' khi không có gì lạ.
+// short: nghỉ chưa đủ giờ. blind: không đo được. plus: đã nghỉ đủ nên thêm 30 giây. drop: đã thêm mà vẫn tụt nên hạ một nấc
+export function restState(all, ex) {
+  const l = all.slice(0, 3); if (l.length < 3 || ex.unit === 'sec') return '';
+  const bad = l.map(e => e.sets.filter((s, k) => k && s.kg === e.sets[k - 1].kg && s.reps <= e.sets[k - 1].reps * .75)); if (bad.some(b => !b.length)) return '';
+  const seen = bad.flat().filter(s => s.want && s.rest); if (seen.length < 3) return 'blind';
+  if (seen.some(s => s.rest < s.want - 10)) return 'short';
+  return l.every(e => e.target.plus) ? 'drop' : l.some(e => e.target.plus) ? '' : 'plus';
+}
 // Trái tim của app: mục tiêu buổi tới cho một bài.
 export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, now, ease = false, back = null }) { // back: kết quả của comeback(), chỉ giáo án xoay vòng mới có
   const base = prescribe(slot, phase, guard);
@@ -78,6 +87,8 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
 
   if (!all.length) return done(lo ? 0 : startKg(ex, profile, steps), r0, 'first', { rir: Math.max(rir, 3) }); // bài mới thì luôn chừa ít nhất 3 rep
 
+  const pause = lo ? restState(all, ex) : ''; // giờ nghỉ đã thêm thì giữ luôn cho bài này
+  if (pause === 'plus' || all[0].target.plus) { const up = x => Math.min(300, x + 30); base.rest = up(base.rest); if (pace.rests) pace.rests = pace.rests.map(up); pace.plus = 30; }
   const full = all.filter((e, k) => e.kind !== 'easy' && !B?.tags[k].temp); // đợt nhẹ và lần tập tạm sau nghỉ dài không dùng để xét lên tạ
   const last = full[0] || all[0];
   const kg = last.sets[last.sets.length - 1].kg;
@@ -105,6 +116,7 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
   };
 
   if (hardest === 0 || spare <= wanted - 2) return done(low(0.9), Math.min(reps, r0), 'hard', { from: kg });
+  if (pause === 'drop' && step && phase.kind !== 'intro') return done(Math.max(step, round1(kg - step)), r0, 'drop', { from: kg });
   const was = B?.tags[0];
   if (was?.temp && was.cut === .8) return done(Math.max(low(.9), all[0].sets[all[0].sets.length - 1].kg), r0, 'back', { pct: .9, from: kg }); // 80% rồi 90% rồi mới về mức cũ
   if (lo && (phase.kind === 'intro' || last.first)) return done(kg, reps, 'base'); // hai tuần đầu và buổi làm quen chỉ lấy số nền
@@ -116,6 +128,7 @@ export function nextTarget({ ex, slot, phase, sessions, profile, guard, steps, n
   if (fewer) return done(kg, reps, 'gap', { gap: back.g, pct: 1 }); // nghỉ 5–7 ngày: giữ tạ, bớt một set
   if (B && (was.temp || gap > 21)) return done(kg, reps, 'back', was.temp ? {} : { gap }); // về mức trước khi nghỉ, hoặc riêng bài này lâu chưa gặp: chưa tăng
   if (at.length < Math.min(2, last.target.sets, sets)) return done(kg, reps, 'settle');
+  if (pause === 'plus') return done(kg, reps, 'rest'); // thêm giờ nghỉ rồi thì chưa lên tạ, mỗi lần chỉ đổi một thứ
   const met = at.every(s => s.reps >= reps) && spare >= wanted - 0.5;
   if (!met) return done(kg, reps, 'hold');
   if (guard && sets > last.target.sets) return done(kg, reps, 'moresets');

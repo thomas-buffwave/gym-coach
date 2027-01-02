@@ -73,6 +73,8 @@ export function nextRules(st, now) {
 }
 export const preview = basePreview;
 
+// Buổi huấn luyện viên soạn vẫn nhớ bài nào đang bớt set vì nghỉ dài, bài nào đã thêm giờ nghỉ
+const mark = (base, ex) => base ? { ...(base.target.less ? { less: 1 } : {}), ...(base.ex === ex && base.target.plus ? { plus: base.target.plus } : {}) } : {};
 // plan: kết quả của prepare() trong exchange.js. Không có thì tập theo giáo án trong máy.
 export function startSession(st, now, { tired = false, plan = null } = {}) {
   if (st.hold) throw new Error('hold');
@@ -81,9 +83,9 @@ export function startSession(st, now, { tired = false, plan = null } = {}) {
   let items = p.items;
   if (by === 'buu') {
     const bad = checkNext(nextRules(st, now), { items: plan.items }); if (bad.length) throw new Error(bad[0]); // xét lại lần cuối ngay lúc vào tập
-    items = plan.items.map(({ slot, ex, why, ...t }) => ({ slot, ex, name: EX[ex].name, side: EX[ex].side, target: { ...t, code: 'coach', why, ...(p.items.find(x => x.slot === slot)?.target.less ? { less: 1 } : {}) }, sets: [], note: '', pain: false, skipped: false }));
+    items = plan.items.map(({ slot, ex, why, ...t }) => ({ slot, ex, name: EX[ex].name, side: EX[ex].side, target: { ...t, code: 'coach', why, ...mark(p.items.find(x => x.slot === slot), ex) }, sets: [], note: '', pain: false, skipped: false }));
   } else if (tired && !isTired(c)) items = items.map(easier);
-  const check = c && { id: `r${now}`, at: now, after: latestSession(st.sessions)?.id || '', rest: restDays(st.sessions, now), feel: c.feel, sleep: c.sleep, pains: c.pains || [], short: !!c.short, by, line: plan?.line || '' };
+  const check = c && { id: `r${now}`, at: now, after: latestSession(st.sessions)?.id || '', rest: restDays(st.sessions, now), feel: c.feel, sleep: c.sleep, pains: c.pains || [], short: !!c.short, ...(c.heavy === undefined ? {} : { heavy: !!c.heavy }), by, line: plan?.line || '' };
   return { ...st, checks: check ? [...(st.checks || []), check].slice(-40) : st.checks, active: {
     id: `s${now}`, startedAt: now, week: p.week, phase: p.phase.kind, dayKey: p.day.key, ...(isRound(st) ? { round: roundNo(st, p.day) } : {}), name: p.day.name, position: st.position, by,
     eased: st.easeLeft > 0, tired: tired || isTired(c), items, cur: 0, timer: null, note: '',
@@ -142,23 +144,25 @@ export function warmDone(st, i, now) {
 // Dò thấy vừa sức: thôi các lượt còn lại, nghỉ đủ 2 phút tính từ lượt vừa xong
 export const probeStop = (st, i, now) => { const t = st.active.timer, from = t ? t.startedAt : now; return setActive(editItem(st, i, it => ({ ...it, probed: it.warm || 0, warm: warmPlan(st, i).length })), { timer: { startedAt: from, endAt: from + PROBE_REST * 1000 } }); };
 export const warmOff = (st, i) => setActive(editItem(st, i, it => ({ ...it, warm: 'off' })), { timer: null });
-export const skipItem = (st, i, skipped) => editItem(st, i, it => ({ ...it, skipped }));
+export const skipItem = (st, i, skipped, why = '') => editItem(st, i, ({ why: _, ...it }) => ({ ...it, skipped, ...(skipped && why ? { why } : {}) }));
 export const setActive = (st, patch) => ({ ...st, active: { ...st.active, ...patch } });
 
+const plainAt = (st, id) => st.profile.place === 'gym' && ['band', 'body'].includes(EX[id].load); // ở phòng gym thì bài dây và tay không đứng cuối
 export function swapOptions(st, i) {
   const it = st.active.items[i];
   const used = st.active.items.map(x => x.ex);
-  const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])], plain = id => st.profile.place === 'gym' && ['band', 'body'].includes(EX[id].load); // ở phòng gym thì bài dây và tay không đứng cuối
+  const pains = [...new Set([...st.profile.pains, ...(st.checkin?.day === dayKey(st.active.startedAt) ? st.checkin.pains || [] : [])])], plain = id => plainAt(st, id);
   return alternatives(it.slot, it.ex, { ...st.profile, pains }, st.profile.avoid).filter(id => !used.includes(id))
     .sort((a, b) => plain(a) - plain(b) || (EX[a].load === EX[it.ex].load) - (EX[b].load === EX[it.ex].load)).reduce((l, id) => EX[id].custom || l.filter(x => !EX[x].custom).length < 5 ? [...l, id] : l, []) // máy bận thì bài khác dụng cụ lên trước, bài sếp tự thêm thì luôn hiện
     .sort((a, b) => !!EX[b].custom - !!EX[a].custom);
 }
-export function swapItem(st, i, exId, now, forever) {
+export function swapItem(st, i, exId, now, forever, why = '') {
   const a = st.active;
   const { phase } = where(st, a.startedAt);
   const it = a.items[i];
   const fresh = makeItem({ slot: it.slot, ex: exId, ctx: ctxOf(st, phase, now) });
   fresh.from = it.from || it.ex; // nhớ bài gốc để sổ ghi cả hai
+  if (why || it.pain) fresh.why = why || 'kho';
   if (a.tired) fresh.target = easier(fresh).target;
   // Set đã tập của bài cũ vẫn giữ thành một dòng riêng để không mất nhật ký
   const items = it.sets.length ? [...a.items.slice(0, i), { ...it, closed: true }, fresh, ...a.items.slice(i + 1)] : a.items.map((x, k) => k === i ? fresh : x);
@@ -166,6 +170,13 @@ export function swapItem(st, i, exId, now, forever) {
   const swaps = forever ? { ...st.swaps, [`${a.dayKey}:${it.slot}`]: exId } : st.swaps;
   return { ...st, swaps, active: { ...a, items, cur } };
 }
+
+// Đổi hẳn một bài khi đang không tập: dùng cho lời khuyên sau buổi
+export function replaceOptions(st, dayKey, slot, exId) {
+  const used = st.plan.days.find(d => d.key === dayKey)?.slots.map(s => st.swaps[`${dayKey}:${s.slot}`] || s.ex) || [];
+  return alternatives(slot, exId, st.profile, st.profile.avoid).filter(id => !used.includes(id)).sort((a, b) => plainAt(st, a) - plainAt(st, b)).slice(0, 5);
+}
+export const replaceEx = (st, dayKey, slot, to) => ({ ...st, swaps: { ...st.swaps, [`${dayKey}:${slot}`]: to } });
 
 // Thêm một bài ngoài giáo án vào buổi đang tập, đứng ngay sau bài hiện tại
 export function addOptions(st) {

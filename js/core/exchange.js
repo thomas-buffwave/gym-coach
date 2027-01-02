@@ -25,8 +25,8 @@ export function sessionPayload(st, s, share) {
     vol: Math.round(sessionVolume(s)), omitted: !!hidden, ...(share.pain && s.halted ? { halted: true } : {}), ...(share.pain && s.note ? { memo: s.note } : {}),
     items: s.items.map(i => {
       const ex = EX[i.ex], t = i.target;
-      return { slot: i.slot, ex: i.ex, name: ex.name, ...(ex.custom ? { custom: true, muscle: ex.muscle } : {}), ...(i.added ? { added: true } : {}), unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), code: code(t.code, share) },
-        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
+      return { slot: i.slot, ex: i.ex, name: ex.name, ...(ex.custom ? { custom: true, muscle: ex.muscle } : {}), ...(i.added ? { added: true } : {}), unit: ex.unit, side: ex.side, load: ex.load, plan: { sets: t.sets, reps: t.reps, rir: t.rir, kg: t.kg, rest: t.rest, ...(t.rests ? { rests: t.rests } : {}), ...(t.move ? { move: t.move } : {}), ...(t.less ? { less: 1 } : {}), ...(t.plus ? { plus: t.plus } : {}), ...(t.tired ? { tired: true } : {}), code: code(t.code, share) },
+        sets: i.sets.map(x => [x.kg, x.reps, x.rir]), ...(i.sets.some(x => x.want) ? { rests: i.sets.map(x => x.want ? [x.want, x.rest, x.move ? 1 : 0] : null) } : {}), skipped: !!i.skipped, swapped: !!i.closed, ...(i.from ? { from: i.from, fromName: EX[i.from].name } : {}), ...(i.why && (share.pain || i.why !== 'kho') ? { why: i.why } : {}), ...(e1rm(i) ? { e1: e1rm(i) } : {}), ...(share.pain ? { pain: !!i.pain, note: i.note || '' } : {}) };
     }),
   };
 }
@@ -49,7 +49,7 @@ export function planPayload(st, share) {
   return { ...head, rules, ...(custom.length ? { custom } : {}), omitted: !!hidden };
 }
 export function checkPayload(c, share) { // câu hỏi thăm trước buổi, chỉ để phân tích về sau
-  return { v: SCHEMA, id: c.id, day: vnDay(c.at), time: vnTime(c.at), after: c.after, rest: c.rest, feel: c.feel, sleep: c.sleep, ...(c.short ? { short: true } : {}), by: c.by, line: share.pain ? named(c.line || '') : '', omitted: !share.pain && !!c.pains?.length, ...(share.pain ? { pains: c.pains || [] } : {}) };
+  return { v: SCHEMA, id: c.id, day: vnDay(c.at), time: vnTime(c.at), after: c.after, rest: c.rest, feel: c.feel, sleep: c.sleep, ...(c.short ? { short: true } : {}), ...(c.heavy === undefined ? {} : { heavy: c.heavy }), by: c.by, line: share.pain ? named(c.line || '') : '', omitted: !share.pain && !!c.pains?.length, ...(share.pain ? { pains: c.pains || [] } : {}) };
 }
 
 // ---- việc còn phải đẩy lên: so mã nội dung với lần đẩy trước nên đẩy lại bao nhiêu lần cũng không trùng

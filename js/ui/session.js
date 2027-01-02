@@ -1,3 +1,4 @@
+import { WHYS } from '../core/insight.js';
 import { html } from './dom.js';
 import { EX, MUSCLES } from '../core/exercises.js';
 import { pencil, itemDone, sessionProgress, swapOptions, addOptions, canUndo } from '../core/engine.js';
@@ -84,9 +85,10 @@ export const leaveSheet = st => html`<h2>Tạm ra khỏi buổi?</h2><div class=
 const lastText = (st, id) => { const e = exposures(st.sessions, id)[0], s = e?.sets[e.sets.length - 1]; return s ? `Lần trước ${noKg(EX[id]) ? '' : `${fmt(s.kg)} kg × `}${s.reps}, dư ${r5(s.rir)}` : noKg(EX[id]) ? 'Chưa tập lần nào' : 'Chưa tập lần nào, sếp tự dò tạ'; };
 export const swapSheet = st => {
   const it = st.active.items[st.active.cur], ids = swapOptions(st, st.active.cur);
-  return html`<h2>Đổi ${EX[it.ex].name}</h2>${ids.length ? html`<p class="soft">Cùng nhóm cơ và hợp chỗ tập của sếp.</p><div class="stack">${ids.map(id => html`<button class="key left" data-act="do-swap" data-v="${id}"><span><b>${EX[id].name}</b><small>${lastText(st, id)}</small></span></button>`)}</div>` : html`<p>Hết bài thay hợp dụng cụ rồi. Sếp bỏ bài này cũng được.</p>`}
+  return html`<h2>Đổi ${EX[it.ex].name}</h2>${ids.length ? html`<p class="soft">Vì sao đổi? Không chọn cũng được.</p><div class="two whys">${Object.entries(WHYS).map(([k, t]) => html`<button class="key" data-act="why" data-v="${k}" aria-pressed="false">${t}</button>`)}</div><h3>Đổi sang</h3><div class="stack">${ids.map(id => html`<button class="key left" data-act="do-swap" data-v="${id}"><span><b>${EX[id].name}</b><small>${lastText(st, id)}</small></span></button>`)}</div>` : html`<p>Hết bài thay hợp dụng cụ rồi. Sếp bỏ bài này cũng được.</p>`}
     <button class="sw gap" role="switch" data-act="toggle" aria-checked="false" id="forever"><i></i><span>Từ nay luôn dùng bài mới<small>Không bật thì chỉ đổi hôm nay</small></span></button><button class="key gap" data-act="new-ex" data-v="swap">Máy khác: thêm bài mới</button><button class="link mid" data-act="close">Thôi</button>`;
 };
+export const skipSheet = st => html`<h2>Bỏ ${EX[st.active.items[st.active.cur].ex].name}?</h2><p class="soft">Chọn lý do là bỏ luôn bài này hôm nay.</p><div class="two">${Object.entries(WHYS).map(([k, t]) => html`<button class="key" data-act="do-skip" data-v="${k}">${t}</button>`)}</div><div class="stack"><button class="key" data-act="do-skip" data-v="">Bỏ, không ghi lý do</button><button class="link mid" data-act="close">Quay lại</button></div>`;
 // Chọn bài thêm vào buổi: bài sếp tự thêm đứng đầu, rồi tới kho theo nhóm cơ
 export const pickSheet = (st, mus) => {
   const ids = addOptions(st), list = ids.filter(id => mus === 'own' ? EX[id].custom : EX[id].muscle === mus), own = ids.some(id => EX[id].custom);
