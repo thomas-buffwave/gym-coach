@@ -1,5 +1,5 @@
 import { html, dateLong, dateShort } from './dom.js';
-import { where, perWeek, isRound, CAPS, DOW } from '../core/round.js';
+import { where, perWeek, isRound, rounds, CAPS, DOW } from '../core/round.js';
 import { EX, EXERCISES, MUSCLES, SLOTS, LOADS, customs } from '../core/exercises.js';
 import { WEEKS, phaseAt, proteinRange, sessionMinutes, prescribe, PLACES } from '../core/plan.js';
 import { preview, nextRules, currentWeight, sessionProgress } from '../core/engine.js';
@@ -35,7 +35,7 @@ function daily(st, now) {
   return html`<h2>Trong ngày</h2><div class="mod pad"><div class="row"><span><span class="soft">Nước</span><br><span class="n xl" id="water">${fmt(w / 1000)}</span> <span class="soft">${goal ? `trên ${fmt(goal / 1000)} ` : ''}lít</span></span><button class="link" data-act="water" data-v="-250" ${w ? '' : 'hidden'}>Bớt 250</button></div>
       ${goal ? meter(Math.floor(w / 250), cells) : ''}${behind >= 500 ? html`<p class="gap">Đang chậm nhịp. Uống một cốc rồi chia đều phần còn lại, đừng dồn một lúc.</p>` : ''}</div>
     <div class="keys gap"><button class="key" data-act="water" data-v="250">+250 ml</button><button class="key" data-act="water" data-v="500">+500 ml</button></div>
-    <ul class="mod" style="margin-top:14px"><li><span class="grow">Bước chân${avg ? html`<br><span class="soft small">Trung bình tuần ${big(avg)}</span>` : ''}</span><span class="${steps ? 'n' : 'soft'}" id="steps">${steps ? big(steps) : 'chưa ghi'}</span><button class="key mini" data-act="ask-steps">Ghi</button></li>
+    <ul class="mod" style="margin-top:14px"><li><span class="grow">Bước chân${avg ? html`<br><span class="soft small">Trung bình 7 ngày ${big(avg)}</span>` : ''}</span><span class="${steps ? 'n' : 'soft'}" id="steps">${steps ? big(steps) : 'chưa ghi'}</span><button class="key mini" data-act="ask-steps">Ghi</button></li>
     <li><span class="grow">Cân nặng</span><span class="${kg ? 'n' : 'soft'}">${kg ? `${fmt(kg)}kg` : 'chưa cân'}</span><button class="key mini" data-act="ask-weight">Ghi</button></li></ul>`;
 }
 
@@ -81,7 +81,7 @@ export function planView(st, now, openDay) {
   const day = st.plan.days.find(d => d.key === openDay) || w.day;
   const from = week < WEEKS.length ? 0 : WEEKS.length + Math.floor((week - WEEKS.length) / 4) * 4, count = week < WEEKS.length ? WEEKS.length : 4;
   const days = [...st.profile.dows].sort((a, b) => DOWS.findIndex(x => x[0] === a) - DOWS.findIndex(x => x[0] === b)).map(d => DOWS.find(x => x[0] === d)[1]).join(', ');
-  return html`<main class="page"><div class="head"><h1>Giáo án</h1><span class="n">${n}/tuần</span></div>
+  return html`<main class="page"><div class="head"><h1>Giáo án</h1><span class="n">${round ? `vòng ${st.plan.days.length} buổi` : `${n}/tuần`}</span></div>
     <p class="soft">${round ? `Tối đa ${n} buổi trong 7 ngày` : days}, ${PLACES[st.profile.place].label.toLowerCase()}</p>
     <div class="keys" style="margin:16px 0 14px${round ? ';gap:6px;white-space:nowrap' : ''}">${st.plan.days.map(d => html`<button class="key" ${round ? html`style="padding:8px 2px"` : ''} data-act="plan-day" data-v="${d.key}" aria-pressed="${d.key === day.key}">${!round && n === 4 ? d.key : d.name}</button>`)}</div>
     ${round ? html`<p class="soft" style="margin-bottom:10px">${w.first ? html`Buổi đầu: <b>${w.day.name}</b>, tập một lần. Rồi tới: ` : 'Vòng này còn: '}${w.left.map(k => st.plan.days.find(d => d.key === k).name).join(', ')}</p>` : n === 4 ? html`<p style="margin-bottom:10px"><b>${day.name}</b></p>` : ''}<ul class="mod">${day.slots.map((s, k) => { const ex = EX[st.swaps[`${day.key}:${s.slot}`] || s.ex], r = round ? nextTarget({ ex, slot: s.slot, phase, sessions: st.sessions, profile: st.profile, guard: st.plan.guard, steps: st.settings.steps, now }) : prescribe(s.slot, phase, st.plan.guard); return html`<li><button class="full" data-act="bai" data-v="${ex.id}"><span class="no" aria-hidden="true">${k + 1}</span><span class="grow"><b class="tt">${ex.name}</b><br><span class="soft small">${MUSCLES[ex.muscle]}, ${restList(r) ? `nghỉ ${restList(r)} giây` : 'một set'}</span></span><span class="n">${r.sets}×${SLOTS[s.slot].lo ? `${SLOTS[s.slot].lo}–${SLOTS[s.slot].hi}` : ex.reps}${ex.unit === 'sec' ? 's' : ''}</span></button></li>`; })}</ul>
@@ -108,34 +108,50 @@ export function trendChart(pts, unit, sel) {
 }
 const spark = pts => { const v = pts.slice(-10).map(p => p.value), lo = Math.min(...v), hi = Math.max(...v); return html`<svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${(v.length > 1 ? v : [v[0], v[0]]).map((n, i, a) => `${2 + i / (a.length - 1) * 116},${hi === lo ? 24 : 30 - (n - lo) / (hi - lo) * 26}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`; };
 const delta = (d, u) => d ? `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} ${u}` : 'giữ nguyên';
-function weekBars(ws, sel) {
-  const max = Math.max(1, ...ws.map(w => w.volume));
-  return html`<div class="bars">${ws.map((w, i) => { const on = w.volume ? Math.max(1, Math.round(w.volume / max * 10)) : 0; return html`<button data-act="wk" data-v="${i}" class="${i === ws.length - 1 ? 'now' : ''}" aria-pressed="${i === sel}" aria-label="Tuần từ ${dateShort(w.start)}: ${w.sessions} buổi, ${big(w.volume)} kg">${Array.from({ length: 10 }, (_, k) => html`<i class="${10 - k <= on ? 'on' : ''}"></i>`)}<span class="n">${w.volume ? fmt(Math.round(w.volume / 100) / 10) : '–'}</span></button>`; })}</div>`;
+// Mỗi cột một vòng (hoặc một tuần), dưới cột là khối lượng theo tấn rồi tới số ngày
+function bars(ps, sel) {
+  const max = Math.max(1, ...ps.map(p => p.volume));
+  return html`<div class="bars">${ps.map((p, i) => { const on = p.volume ? Math.max(1, Math.round(p.volume / max * 10)) : 0; return html`<button data-act="wk" data-v="${i}" class="${p.now ? 'now' : ''}" aria-pressed="${i === sel}" aria-label="${p.name}: ${p.sessions} buổi, ${big(p.volume)} kg" ${p.pad ? 'disabled' : ''}>${Array.from({ length: 10 }, (_, k) => html`<i class="${10 - k <= on ? 'on' : ''}"></i>`)}<span class="n">${p.volume ? fmt(Math.round(p.volume / 100) / 10) : '–'}</span>${p.sub ? html`<span class="sub">${p.sub}</span>` : ''}</button>`; })}</div>`;
+}
+// Khoảng đang xem: giáo án xoay vòng thì theo vòng, không gắn với thứ trong tuần. Giáo án theo thứ thì theo tuần
+function period(st, now) {
+  const sets = (slots, n) => S.muscleSets([{ items: slots.map(x => ({ ex: x.ex, sets: Array(n(x)).fill(0) })) }]), all = d => d.slots.map(s => ({ slot: s.slot, ex: st.swaps[`${d.key}:${s.slot}`] || s.ex }));
+  if (!isRound(st)) {
+    const ws = S.weekly(st.sessions, now, 6), ss = st.sessions.filter(s => s.startedAt >= S.weekStart(now)), goal = st.plan.blocked ? 0 : st.plan.days.length, left = goal - ss.length, { phase } = st.plan.blocked ? {} : where(st, now);
+    return { tab: 'Tuần này', span: `${dateShort(S.weekStart(now))} – ${dateShort(S.weekStart(now) + 6.5 * DAY)}`, ss, did: ss.length, goal, left, title: !goal || left <= 0 ? ss.length ? 'Đủ tuần rồi!' : 'Tuần này nghỉ' : `Còn ${left} buổi nữa`, lines: [], plan: goal ? sets(st.plan.days.flatMap(all), x => prescribe(x.slot, phase, st.plan.guard).sets) : {}, closed: left <= 0,
+      hint: 'Ô đặc là đã tập, ô viền là giáo án.', up: 'Lên tạ tuần này', head: 'Khối lượng 6 tuần', ps: ws.map((w, i) => ({ ...w, name: i === 5 ? 'Tuần này' : `Tuần từ ${dateShort(w.start)}`, now: i === 5 })) };
+  }
+  const rs = rounds(st), open = rs[rs.length - 1], r = open.sessions.length ? open : rs[rs.length - 2] || open, next = where(st, now).day, size = st.plan.days.length, first = r.n === 0, full = !first && !r.left.length, week = st.sessions.filter(s => now - s.startedAt < 7 * DAY).length;
+  const shown = rs.filter(x => x.sessions.length).slice(-6), name = x => x.n ? `Vòng ${x.n}` : 'Buổi mở đầu';
+  return { tab: 'Vòng này', span: first ? 'Buổi mở đầu' : `Vòng ${r.n}${r.start ? `, từ ${dateShort(r.start)}` : ''}`, ss: r.sessions, did: first ? 1 : size - r.left.length, goal: first ? 0 : size, title: full ? `Xong vòng ${r.n}!` : first ? 'Mở đầu xong!' : `Kế tiếp: ${next.name}`, lines: [full || first ? `Kế tiếp: ${next.name}` : '', `7 ngày qua: ${week} buổi`].filter(Boolean),
+    plan: first ? sets(r.sessions[0].items.filter(x => !x.closed), x => x.target.sets) : sets(st.plan.days.flatMap(all), () => 2), closed: full,
+    hint: first ? 'Ô đặc là đã tập, ô viền là giáo án buổi này.' : `Ô đặc là đã tập, ô viền là giáo án cả vòng ${size} buổi.`, up: 'Lên tạ vòng này', head: 'Khối lượng 6 vòng gần nhất',
+    ps: [...shown.map(x => ({ ...S.totals(x.sessions), name: name(x), now: x === r, sub: `${x.days} ngày` })), ...Array.from({ length: 6 - shown.length }, () => ({ sessions: 0, sets: 0, volume: 0, name: 'Chưa tập', pad: true, sub: ' ' }))] };
 }
 export function progressView(st, now, ui) {
   const weightTile = weightBlock(st);
   if (!st.sessions.length) return html`<main class="page"><div class="head"><h1>Tiến bộ</h1></div><section class="lcd"><p>Chưa có buổi nào để so. Tập xong buổi đầu là trang này có số.</p></section>${weightTile}</main>`;
-  const ids = [...new Set([...st.sessions].reverse().flatMap(s => s.items.filter(i => i.sets.length).map(i => i.ex)))];
-  const ws = S.weekly(st.sessions, now, 6), sel = ui.wk ?? ws.length - 1, wk = ws[sel], thisWeek = S.muscleSets(st.sessions.filter(s => s.startedAt >= S.weekStart(now)));
-  let plan = {}; if (!st.plan.blocked) { const { phase } = where(st, now), share = isRound(st) ? perWeek(st, now) / st.plan.days.length : 1; plan = S.muscleSets(st.plan.days.map(d => ({ items: d.slots.map(s => ({ ex: st.swaps[`${d.key}:${s.slot}`] || s.ex, sets: Array(isRound(st) ? 2 : prescribe(s.slot, phase, st.plan.guard).sets).fill(0) })) }))); for (const k in plan) plan[k] = Math.round(plan[k] * share * 2) / 2; }
-  const cells = Math.ceil(Math.max(6, ...Object.values(plan), ...Object.values(thisWeek))), long = ui.seg === 'long';
-  const head = html`<div class="head"><h1>Tiến bộ</h1>${long ? '' : html`<span class="soft">${dateShort(S.weekStart(now))} – ${dateShort(S.weekStart(now) + 6.5 * DAY)}</span>`}</div><div class="keys joined">${[['week', 'Tuần này'], ['long', 'Dài hạn']].map(([k, t]) => html`<button class="key" data-act="seg" data-v="${k}" aria-pressed="${(k === 'long') === long}">${t}</button>`)}</div>`;
-  if (long) return html`<main class="page">${head}
-    <section class="lcd"><div class="row soft"><span>Khối lượng 6 tuần</span><span>tấn</span></div>${weekBars(ws, sel)}<p>${sel === ws.length - 1 ? 'Tuần này' : `Tuần từ ${dateShort(wk.start)}`}: ${wk.sessions} buổi, ${wk.sets} set, ${big(wk.volume)} kg.</p></section>
+  const P = period(st, now), long = ui.seg === 'long', { plan } = P, did = S.muscleSets(P.ss);
+  const head = html`<div class="head"><h1>Tiến bộ</h1>${long ? '' : html`<span class="soft">${P.span}</span>`}</div><div class="keys joined">${[['now', P.tab], ['long', 'Dài hạn']].map(([k, t]) => html`<button class="key" data-act="seg" data-v="${k}" aria-pressed="${(k === 'long') === long}">${t}</button>`)}</div>`;
+  if (long) {
+    const ids = [...new Set([...st.sessions].reverse().flatMap(s => s.items.filter(i => i.sets.length).map(i => i.ex)))], sel = ui.wk ?? P.ps.findIndex(p => p.now), w = P.ps[sel] || P.ps[0];
+    return html`<main class="page">${head}
+    <section class="lcd"><div class="row soft"><span>${P.head}</span><span>tấn</span></div>${bars(P.ps, sel)}<p>${w.name}: ${w.sessions} buổi, ${w.sets} set, ${big(w.volume)} kg.</p></section>
     <h2>Từng bài</h2><div class="tiles">${ids.slice(0, ui.allEx ? undefined : 6).map(id => { const pts = S.trend(st.sessions, id), u = S.trendUnit(id), l = pts[pts.length - 1]; return html`<button class="key tile" data-act="ex" data-v="${id}"><span class="nm">${EX[id].name}</span><span class="n">${fmt(l.value)}${u === 'kg' ? 'kg' : u === 'giây' ? 's' : ''}</span><span class="d soft">${pts.length > 1 ? delta(l.value - pts[0].value, u) : 'buổi đầu'}</span>${spark(pts)}</button>`; })}</div>
     ${!ui.allEx && ids.length > 6 ? html`<button class="key" style="margin-top:14px" data-act="all-ex">Xem cả ${ids.length} bài</button>` : ''}
     ${weightTile}</main>`;
-  const cur = ws[ws.length - 1], goal = st.plan.blocked ? 0 : isRound(st) ? perWeek(st, now) : st.plan.days.length, left = goal - cur.sessions, steps = S.weekSteps(st, now), moves = S.weekMoves(st.sessions, now), old = moves.filter(m => m.was), fresh = moves.filter(m => !m.was);
+  }
+  const sets = S.totals(P.ss).sets, steps = S.stepsAvg(st, now), moves = S.moves(st.sessions, P.ss), old = moves.filter(m => m.was), fresh = moves.filter(m => !m.was), most = Math.ceil(Math.max(6, ...Object.values(plan), ...Object.values(did))), cells = Math.min(12, most), on = v => v ? Math.max(1, Math.round(v / most * cells)) : 0; // vòng dài thì một ô gộp nhiều set
   const val = (id, p) => { const u = S.trendUnit(id); return u === 'kg' ? `${fmt(p.kg)} kg × ${p.reps}` : `${fmt(p.value)} ${u}`; };
   const diff = m => { const u = S.trendUnit(m.id); return m.dv ? `${fmt(m.was.value)} → ${fmt(m.last.value)} ${u}` : m.dr > 0 ? `${fmt(m.last.kg)} kg, +${m.dr} rep` : `giữ ${fmt(m.last.value)} ${u}`; };
   const rows = (l, f) => html`<ul class="mod">${l.slice(0, ui.allEx ? undefined : 5).map(m => html`<li><button class="full" data-act="ex" data-v="${m.id}"><span class="grow"><b class="tt">${EX[m.id].name}</b></span><span class="val ${m.was ? m.up ? 'up' : 'soft' : ''}">${f(m)}</span></button></li>`)}</ul>`;
-  const short = isRound(st) || left > 0 ? [] : Object.entries(MUSCLES).filter(([k]) => (plan[k] || 0) - thisWeek[k] >= 1);
+  const short = P.closed ? Object.entries(MUSCLES).filter(([k]) => (plan[k] || 0) - did[k] >= 1) : [];
   return html`<main class="page">${head}
-    <section class="hr"><div class="bn">${cur.sessions}${goal ? html`<small>/${goal} buổi</small>` : html`<small>buổi</small>`}</div><div><b>${!goal || left <= 0 ? cur.sessions ? 'Đủ tuần rồi!' : 'Tuần này nghỉ' : `Còn ${left} buổi nữa`}</b><p>${cur.sets} set đã tập</p><p>${steps ? `${big(steps)} bước mỗi ngày` : 'Chưa ghi bước chân'}</p></div></section>
-    ${old.length ? html`<h2>${old.some(m => m.up) ? 'Lên tạ tuần này' : 'So với lần trước'}</h2>${rows(old, diff)}` : ''}
+    <section class="hr"><div class="bn">${P.did}<small>${P.goal ? `/${P.goal} ` : ''}buổi</small></div><div><b>${P.title}</b>${P.lines.map(l => html`<p>${l}</p>`)}<p>${sets} set đã tập</p><p>${steps ? `${big(steps)} bước mỗi ngày` : 'Chưa ghi bước chân'}</p></div></section>
+    ${old.length ? html`<h2>${old.some(m => m.up) ? P.up : 'So với lần trước'}</h2>${rows(old, diff)}` : ''}
     ${fresh.length ? html`<h2>Mức tạ vừa dò</h2>${rows(fresh, m => val(m.id, m.last))}<p class="soft small gap">Làm mốc để so. Từ lần tập thứ hai của mỗi bài sẽ hiện tăng hay giữ.</p>` : ''}
     ${!ui.allEx && Math.max(old.length, fresh.length) > 5 ? html`<button class="key gap" data-act="all-ex">Xem cả ${moves.length} bài</button>` : ''}
-    <h2>Set theo nhóm cơ</h2><div class="mod pad"><p class="soft small" style="margin-bottom:6px">${isRound(st) ? 'Ô đặc là đã tập, ô viền là mức trung bình mỗi tuần. Năm buổi xoay vòng nên tuần này ít thì tuần sau bù.' : 'Ô đặc là đã tập, ô viền là giáo án.'} Cơ phụ tính nửa set.</p>${Object.entries(MUSCLES).filter(([k]) => thisWeek[k] || plan[k]).map(([k, t]) => html`<div class="mus"><span>${t}</span><div class="meter" aria-hidden="true">${Array.from({ length: cells }, (_, i) => html`<i class="${i < Math.round(thisWeek[k]) ? 'on' : i < Math.round(plan[k] || 0) ? 'want' : ''}"></i>`)}</div><span class="n">${fmt(thisWeek[k])}/${fmt(plan[k] || 0)}</span></div>`)}</div>${short.length ? html`<p class="gap"><b>Còn thiếu:</b> ${short.map(([k, t]) => `${t.toLowerCase()} ${fmt(plan[k] - thisWeek[k])} set`).join(', ')}.</p>` : ''}</main>`;
+    <h2>Set theo nhóm cơ</h2><div class="mod pad"><p class="soft small" style="margin-bottom:6px">${P.hint} Cơ phụ tính nửa set.</p>${Object.entries(MUSCLES).filter(([k]) => did[k] || plan[k]).map(([k, t]) => html`<div class="mus"><span>${t}</span><div class="meter" aria-hidden="true">${Array.from({ length: cells }, (_, i) => html`<i class="${i < on(did[k]) ? 'on' : i < on(plan[k]) ? 'want' : ''}"></i>`)}</div><span class="n">${fmt(did[k])}/${fmt(plan[k] || 0)}</span></div>`)}</div>${short.length ? html`<p class="gap"><b>Còn thiếu:</b> ${short.map(([k, t]) => `${t.toLowerCase()} ${fmt(plan[k] - did[k])} set`).join(', ')}.</p>` : ''}</main>`;
 }
 export function exSheet(st, id, pt) {
   const pts = S.trend(st.sessions, id).slice(-16), u = S.trendUnit(id), ex = EX[id], sel = pts[pt] ? pt : pts.length - 1, p = pts[sel];

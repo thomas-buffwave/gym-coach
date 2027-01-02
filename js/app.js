@@ -18,7 +18,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.10.0';
+export const APP_VERSION = '2.11.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();

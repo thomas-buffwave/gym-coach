@@ -35,3 +35,14 @@ export function perWeek(st, now) {
   if (!isRound(st)) return st.plan.days.length;
   return trainWeek(st, now).week < WEEKS.filter(w => w.kind === 'intro').length ? 3 : CAPS.includes(st.settings.cap) ? st.settings.cap : 3;
 }
+// Các vòng đã và đang tập. Xong đủ năm buổi mới sang vòng mới, dài bao nhiêu ngày cũng được. Buổi làm quen và buổi chưa tới nửa bài không tính vào buổi của vòng,
+// nhưng set đã tập vẫn thuộc về vòng đang mở lúc đó. Trả về từ cũ tới mới; vòng cuối là vòng đang tập, có thể còn trống
+export function rounds(st) {
+  const all = st.plan.days.map(d => d.key), mk = n => ({ n, done: [], sessions: [], left: all }), out = []; let r = mk(1);
+  for (const s of [...st.sessions].sort((a, b) => a.startedAt - b.startedAt)) {
+    if (s.dayKey === 'F0') { out.push({ n: 0, done: ['F0'], sessions: [s], left: [] }); continue; }
+    r.sessions.push(s); if (!s.counted || !all.includes(s.dayKey)) continue;
+    r.done.push(s.dayKey); r.left = r.left.filter(k => k !== s.dayKey); if (!r.left.length) { out.push(r); r = mk(r.n + 1); }
+  }
+  return [...out, r].map(x => ({ ...x, start: x.sessions[0]?.startedAt || 0, days: x.sessions.length ? daysBetween(vnDay(x.sessions[0].startedAt), vnDay(x.sessions[x.sessions.length - 1].startedAt)) + 1 : 0 }));
+}
