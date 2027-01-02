@@ -18,7 +18,7 @@ import { goiBuu } from './ui/goibuu.js';
 import * as F from './ui/fx.js';
 import { fit } from './ui/art.js';
 
-export const APP_VERSION = '2.9.0';
+export const APP_VERSION = '2.10.0';
 let safe = null; try { safe = idbAdapter(indexedDB); } catch { /* chế độ riêng tư có thể cấm */ }
 const store = makeStore(localStorage, safe);
 const loaded = await store.load();
@@ -182,7 +182,8 @@ document.addEventListener('keydown', e => {
 });
 
 const ACT = {
-  tab: v => { ui.tab = v; ui.view = null; ui.done = null; ui.pt = ui.wk = undefined; render(); },
+  tab: v => { ui.tab = v; ui.view = null; ui.done = null; ui.pt = ui.wk = ui.seg = undefined; ui.allEx = false; render(); },
+  seg: v => { ui.seg = v; ui.allEx = false; render(); },
   close: () => closeSheet(),
   // câu hỏi đầu
   'ob-set': (v, el) => { ui.ob.d = applyAnswer(ui.ob.d, el.dataset.f, v); render(); },

@@ -74,3 +74,18 @@ export function waterPace(goalMl, now) {
   const d = new Date(now), h = d.getHours() + d.getMinutes() / 60;
   return Math.round(goalMl * Math.min(1, Math.max(0, (h - 7) / 14)));
 }
+
+// Các bài tập trong tuần đang xét: so lần mới nhất với lần gần nhất TRƯỚC tuần này, chưa có thì so với lần đầu trong tuần. Chỉ mới tập một lần thì was = null, lấy làm mốc
+export function weekMoves(sessions, now) {
+  const from = weekStart(now), ids = [...new Set(sessions.filter(s => s.startedAt >= from).flatMap(s => s.items.filter(i => i.sets.length).map(i => i.ex)))];
+  return ids.map(id => {
+    const pts = trend(sessions, id), last = pts[pts.length - 1], old = pts.filter(p => p.at < from).pop() || (pts.length > 1 ? pts[0] : null);
+    const dv = old ? last.value - old.value : 0, dr = old && !dv && trendUnit(id) === 'kg' ? last.reps - old.reps : 0;
+    return { id, last, was: old, up: dv > 0 || dr > 0, dv, dr };
+  }).sort((a, b) => b.up - a.up);
+}
+// Bước chân trung bình từ thứ hai tới giờ, chỉ tính ngày có ghi
+export const weekSteps = (st, now) => {
+  const all = []; for (let t = weekStart(now) + DAY / 2; t < now + DAY / 2; t += DAY) { const n = st.days[dayKey(Math.min(t, now))]?.steps; if (n) all.push(n); }
+  return all.length ? Math.round(all.reduce((a, b) => a + b) / all.length) : 0;
+};

@@ -93,6 +93,11 @@ img { display: block } .rays { position: absolute; inset: 0; width: 100%; height
 
 /* khởi động */
 .warm .set { display: block } .still .knob { cursor: default; padding-bottom: 0 } .still .knob::after { display: none } .still .num.word { font-size: 52px; letter-spacing: -.03em } .act .side.skip { font-size: 16px }
+/* tiến bộ */
+.joined { gap: 0; margin-bottom: 16px } .joined .key + .key { border-left: 0 }
+.hr { background: #ff4a12; color: #0d0c0b; padding: 16px 18px 18px; clip-path: polygon(0 0, 100% 10px, 100% 100%, 0 calc(100% - 12px)); display: flex; gap: 18px; align-items: center } .hr b { font-size: 18px; font-weight: 850 } .hr p { margin: 3px 0 0; font-size: 15px }
+.bn { flex: none; font-weight: 900; font-size: 96px; line-height: .85; letter-spacing: -.06em; transform: skewX(-8deg); white-space: nowrap; color: #f1ede4; -webkit-text-stroke: 10px #0d0c0b; paint-order: stroke fill; padding-left: 6px } .bn small { font-size: 19px; letter-spacing: 0; -webkit-text-stroke: 0; color: #0d0c0b; margin-left: 8px }
+.val { flex: none; font-weight: 750; white-space: nowrap } .val.up { color: var(--red) }
 /* kho bài */
 .chips.inset { margin: 0 -18px 14px; padding: 0 18px } .quick small { display: block; font-size: 15px; font-weight: 650; font-stretch: 100%; letter-spacing: 0; text-transform: none; margin-top: 3px } .quick { min-height: 74px; margin-top: 14px; border: 2.5px solid var(--edge); padding: 8px 18px }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 0 16px } .chips .key { width: auto; flex: none; min-height: 44px; padding: 4px 13px; font-size: 15px } .chipset { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px } .chipset .key { width: auto; min-height: 44px; padding: 4px 13px; font-size: 15px }
